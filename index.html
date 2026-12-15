@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mahakashay Van — Digital Wellness Centre (HRV &amp; Jihva Pariksha)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">🌿</div>
+          <div>
+            <h1>Mahakashay Van</h1>
+            <p class="subtitle">Digital Wellness Centre · Facial HRV &amp; Jihva Pariksha Prototype</p>
+          </div>
+        </div>
+
+        <nav class="mode-tabs" role="tablist" aria-label="Wellness Scanners">
+          <button
+            id="tab-hrv"
+            class="mode-tab active"
+            role="tab"
+            aria-selected="true"
+            data-mode="hrv"
+          >
+            <span class="tab-icon">💓</span>
+            <span>Prana &amp; Pulse (HRV)</span>
+          </button>
+          <button
+            id="tab-tongue"
+            class="mode-tab"
+            role="tab"
+            aria-selected="false"
+            data-mode="tongue"
+          >
+            <span class="tab-icon">👅</span>
+            <span>Jihva Pariksha (Tongue)</span>
+          </button>
+        </nav>
+
+        <div class="header-badges">
+          <span class="pill pill-jade">100% On-Device</span>
+          <span class="pill pill-gold" id="backend-badge">Camera: Idle</span>
+          <button id="btn-export-combined" class="btn btn-ghost btn-sm" hidden>
+            Export Combined Report
+          </button>
+        </div>
+      </header>
+
+      <!-- ===================== VIEW 1: FACIAL HRV SCANNER ===================== -->
+      <div id="view-hrv" class="view-section">
+        <main class="grid">
+          <section class="panel camera-panel">
+            <div class="panel-header">
+              <h2>Prana &amp; Pulse Scan</h2>
+              <div class="scan-timer" id="scan-timer">00:00 / 01:00</div>
+            </div>
+
+            <div class="video-stage">
+              <video id="camera-video" autoplay playsinline muted></video>
+              <div class="face-guide" id="face-guide">
+                <div class="face-oval"></div>
+                <div class="guide-caption" id="guide-caption">
+                  Sit in even front lighting and center your face in the oval
+                </div>
+              </div>
+              <div class="overlay-top-left">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">Ready to scan</span>
+              </div>
+              <div class="overlay-bottom" id="coaching-banner" hidden></div>
+            </div>
+
+            <div class="progress-track" aria-label="Scan progress">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+
+            <div class="controls-row">
+              <button id="btn-start" class="btn btn-primary">Start 60s HRV Scan</button>
+              <button id="btn-stop" class="btn btn-secondary" disabled>Stop</button>
+              <label
+                class="toggle-inline"
+                title="Uses MediaPipe FaceMesh for forehead + cheek multi-ROI fusion"
+              >
+                <input type="checkbox" id="toggle-facemesh" checked />
+                <span>FaceMesh Multi-ROI</span>
+              </label>
+            </div>
+
+            <div class="breath-bar">
+              <div class="breath-info">
+                <span class="breath-label">Optional Prana Pacer (5s inhale / 5s exhale)</span>
+                <span class="breath-phase" id="breath-phase">Off</span>
+              </div>
+              <button id="btn-breath" class="btn btn-ghost">Enable Pacer</button>
+            </div>
+          </section>
+
+          <section class="panel metrics-panel">
+            <div class="panel-header">
+              <h2>Live Biometrics</h2>
+              <span class="roi-label" id="roi-label">Tracking: —</span>
+            </div>
+
+            <div class="metric-cards">
+              <article class="metric-card">
+                <div class="metric-title">Heart Rate</div>
+                <div class="metric-value">
+                  <span id="val-bpm">--</span>
+                  <span class="metric-unit">BPM</span>
+                </div>
+                <div class="metric-sub" id="sub-bpm">Warmup takes ~10 seconds</div>
+              </article>
+
+              <article class="metric-card metric-card-accent">
+                <div class="metric-title">HRV (RMSSD)</div>
+                <div class="metric-value">
+                  <span id="val-hrv">--</span>
+                  <span class="metric-unit">ms</span>
+                </div>
+                <div class="metric-sub" id="sub-hrv">Stabilizes after 20–30s</div>
+              </article>
+
+              <article class="metric-card">
+                <div class="metric-title">Respiration</div>
+                <div class="metric-value">
+                  <span id="val-resp">--</span>
+                  <span class="metric-unit">BrPM</span>
+                </div>
+                <div class="metric-sub" id="sub-resp">Estimated from pulse modulation</div>
+              </article>
+
+              <article class="metric-card">
+                <div class="metric-title">Signal Quality</div>
+                <div class="metric-value">
+                  <span id="val-quality">--</span>
+                  <span class="metric-unit">%</span>
+                </div>
+                <div class="metric-sub" id="sub-quality">Confidence: --%</div>
+              </article>
+            </div>
+
+            <div class="waveform-box">
+              <div class="waveform-header">
+                <span>Live Blood Volume Pulse (rPPG Waveform)</span>
+                <span class="mono" id="sample-stats">0 samples</span>
+              </div>
+              <canvas id="waveform-canvas" width="600" height="140"></canvas>
+            </div>
+
+            <div class="summary-box" id="summary-box" hidden>
+              <div class="summary-header">
+                <h3>HRV Wellness Snapshot</h3>
+                <div class="summary-actions">
+                  <button id="btn-go-tongue" class="btn btn-primary btn-sm">
+                    Continue to Tongue Scan →
+                  </button>
+                  <button id="btn-export" class="btn btn-ghost btn-sm">Download JSON</button>
+                </div>
+              </div>
+              <div class="summary-grid" id="summary-grid"></div>
+              <p class="summary-note" id="summary-note"></p>
+            </div>
+
+            <div class="diagnostics-box">
+              <details>
+                <summary>Live rPPG SDK Diagnostics</summary>
+                <pre id="diag-pre">Waiting for session...</pre>
+              </details>
+            </div>
+
+            <footer class="disclaimer">
+              Powered by <code>@elata-biosciences/rppg-web</code> (MIT). Runs 100% locally in
+              your browser—no video leaves your device. For wellness demo use only; not a medical
+              device.
+            </footer>
+          </section>
+        </main>
+      </div>
+
+      <!-- ===================== VIEW 2: JIHVA PARIKSHA (TONGUE SCANNER) ===================== -->
+      <div id="view-tongue" class="view-section" hidden>
+        <main class="grid">
+          <section class="panel camera-panel">
+            <div class="panel-header">
+              <h2>Jihva Pariksha Capture</h2>
+              <span class="scan-timer" id="tongue-lighting-badge">Lighting: —</span>
+            </div>
+
+            <div class="video-stage tongue-stage">
+              <video id="tongue-video" autoplay playsinline muted></video>
+              <canvas id="tongue-result-canvas" hidden></canvas>
+
+              <div class="tongue-guide" id="tongue-guide">
+                <div class="tongue-outline">
+                  <span class="zone-tag zone-tag-top">Root (Moola)</span>
+                  <span class="zone-tag zone-tag-bottom">Tip (Agra)</span>
+                </div>
+                <div class="guide-caption" id="tongue-guide-caption">
+                  Relax your tongue forward in bright, neutral lighting inside the guide
+                </div>
+              </div>
+
+              <div class="overlay-top-left">
+                <span class="status-dot" id="tongue-status-dot"></span>
+                <span id="tongue-status-text">Camera off — start webcam or upload a photo</span>
+              </div>
+
+              <div class="countdown-badge" id="tongue-countdown" hidden>3</div>
+            </div>
+
+            <div class="overlay-tabs" id="overlay-tabs" hidden>
+              <button class="overlay-btn active" data-overlay="zones">5 Ayurvedic Zones</button>
+              <button class="overlay-btn" data-overlay="coating">Ama Coating</button>
+              <button class="overlay-btn" data-overlay="cracks">Fissures / Cracks</button>
+              <button class="overlay-btn" data-overlay="mask">Tongue Mask</button>
+              <button class="overlay-btn" data-overlay="original">Original</button>
+            </div>
+
+            <div class="controls-row" style="margin-top: 14px">
+              <button id="btn-tongue-cam" class="btn btn-primary">Start Tongue Camera</button>
+              <button id="btn-tongue-capture" class="btn btn-gold" disabled>
+                Capture (3s Timer)
+              </button>
+              <button id="btn-tongue-now" class="btn btn-secondary" disabled>Capture Now</button>
+              <label class="btn btn-ghost file-upload-btn">
+                Upload Photo
+                <input type="file" id="tongue-file-input" accept="image/*" hidden />
+              </label>
+            </div>
+
+            <div class="capture-tips">
+              <strong>Best Practice for Jihva Pariksha:</strong> Avoid coffee, tea, or turmeric
+              right before scanning; face natural daylight or a neutral white lamp so coating
+              color and redness are measured accurately.
+            </div>
+          </section>
+
+          <section class="panel metrics-panel">
+            <div class="panel-header">
+              <h2>Ayurvedic Jihva Analysis</h2>
+              <button id="btn-tongue-export" class="btn btn-ghost btn-sm" disabled>
+                Download JSON
+              </button>
+            </div>
+
+            <div id="tongue-empty-state" class="empty-state">
+              <p>
+                Capture a tongue image via webcam or upload a photo to run on-device
+                <strong>Perception CV</strong> (body color, Ama coating %, fissures, moisture,
+                edge scalloping, and 5-zone organ mapping) + the
+                <strong>editable Ayurvedic Rubric</strong>.
+              </p>
+            </div>
+
+            <div id="tongue-report-container" hidden>
+              <!-- Dosha Balance + Ama + Grove -->
+              <div class="dosha-banner">
+                <div class="dosha-top">
+                  <div>
+                    <div class="metric-title">Dominant Tendency</div>
+                    <div class="dosha-title" id="t-dominant">—</div>
+                  </div>
+                  <div class="ama-pill" id="t-ama">Ama: —</div>
+                </div>
+
+                <div class="dosha-bars">
+                  <div class="dosha-row">
+                    <span>Vata</span>
+                    <div class="bar-track"><div class="bar-fill bar-vata" id="bar-vata"></div></div>
+                    <span class="mono" id="pct-vata">0%</span>
+                  </div>
+                  <div class="dosha-row">
+                    <span>Pitta</span>
+                    <div class="bar-track"><div class="bar-fill bar-pitta" id="bar-pitta"></div></div>
+                    <span class="mono" id="pct-pitta">0%</span>
+                  </div>
+                  <div class="dosha-row">
+                    <span>Kapha</span>
+                    <div class="bar-track"><div class="bar-fill bar-kapha" id="bar-kapha"></div></div>
+                    <span class="mono" id="pct-kapha">0%</span>
+                  </div>
+                </div>
+
+                <div class="grove-card" id="t-grove-card">
+                  <div class="grove-kicker">Suggested Mahakashay Van Grove</div>
+                  <strong id="t-grove-name">—</strong>
+                  <p id="t-grove-rationale"></p>
+                </div>
+              </div>
+
+              <!-- Quantitative Perception Cards -->
+              <div class="metric-cards">
+                <article class="metric-card">
+                  <div class="metric-title">Tongue Body Color</div>
+                  <div class="color-row">
+                    <span class="color-swatch" id="t-color-swatch"></span>
+                    <span class="metric-value-sm" id="t-body-color">—</span>
+                  </div>
+                  <div class="metric-sub" id="t-body-sub">—</div>
+                </article>
+
+                <article class="metric-card metric-card-accent">
+                  <div class="metric-title">Ama Coating</div>
+                  <div class="metric-value-sm" id="t-coating">—</div>
+                  <div class="metric-sub" id="t-coating-sub">—</div>
+                </article>
+
+                <article class="metric-card">
+                  <div class="metric-title">Fissures / Cracks</div>
+                  <div class="metric-value-sm" id="t-cracks">—</div>
+                  <div class="metric-sub" id="t-cracks-sub">—</div>
+                </article>
+
+                <article class="metric-card">
+                  <div class="metric-title">Moisture &amp; Margins</div>
+                  <div class="metric-value-sm" id="t-moisture">—</div>
+                  <div class="metric-sub" id="t-scallop-sub">—</div>
+                </article>
+              </div>
+
+              <!-- 5-Zone Organ Map -->
+              <div class="zones-box">
+                <div class="zones-header">5-Zone Jihva Sthana (Organ Mapping)</div>
+                <div class="zones-grid" id="t-zones-grid"></div>
+              </div>
+
+              <!-- Veteran-Editable Rubric Trace -->
+              <div class="diagnostics-box">
+                <details open>
+                  <summary>Triggered Ayurvedic Rules (Veteran-Editable Rubric)</summary>
+                  <ul class="rules-list" id="t-rules-list"></ul>
+                </details>
+                <details style="margin-top: 8px">
+                  <summary>Raw Perception CV JSON (API / LLM Payload)</summary>
+                  <pre id="t-json-pre"></pre>
+                </details>
+              </div>
+            </div>
+
+            <footer class="disclaimer">
+              On-device Canvas CV + auditable rules in <code>src/ayurvedaRubric.ts</code>. Built
+              for your Ayurveda researcher to calibrate thresholds, organ zones, and report text.
+              Not a medical diagnostic device.
+            </footer>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
