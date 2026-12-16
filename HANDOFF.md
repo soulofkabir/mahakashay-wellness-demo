@@ -114,9 +114,49 @@ GitHub Actions (`.github/workflows/deploy.yml`) automatically rebuilds and redep
 
 ---
 
-## 6. Recommended Next Steps for the Main Digital Forest Gemini Account
+## 6. Locked Architecture & Product Decisions (December 16, 2026)
 
-1. **Integrate into Mahakashay Van `web-prototype/`:** Embed this Digital Wellness Centre as a station/pavilion inside the Digital Forest (e.g., launching from the *Wellness Pavilion* or *Sit & Meditate* area) and route users directly to their recommended pilot grove (*Jivaniya*, *Dipaniya*, *Medhya*, *Balya*, or *Brmhaniya*) based on their combined HRV + Jihva results.
-2. **Upgrade Tongue Perception (Phase 2):** Replace or augment the heuristic Canvas mask in `src/tongueAnalyzer.ts` with a multimodal Vision LLM (e.g., Gemini API with structured JSON output guided by the Ayurveda veteran's rubric) or a lightweight ONNX/TF.js tongue segmentation model (`TongueSAM` / YOLO11n-seg) for lighting-invariant accuracy across skin tones and phone cameras.
-3. **HRV Calibration & Benchmarking:** Compare 60-second rPPG exports against the HeartMath Inner Balance Coherence Plus BLE sensor to calibrate the PNS/SNS and RMSSD offsets for your target lighting setup; evaluate upgrading to **VitalLens 2.0** (\$19/mo) if higher clinical precision is required for public launch.
-4. **Add Voice & Spatial Audio Guidance:** Connect the 5s/5s Prana Coherence Pacer in the HRV tab to Mahakashay Van's existing Web Audio API HRTF spatial audio and ElevenLabs voice guide.
+Production infrastructure for **Mahakashay Van** is locked to **Vercel** (frontend + serverless API routes) and **Supabase (Paid Plans)** (Postgres, Auth, RLS, Storage). Below are the five collective decisions locked for handoff:
+
+### Decision 1 — Facial HRV (rPPG) Engine & Data Ownership
+- **Demo / Temporary Phase:** Stay on **Option A (`@elata-biosciences/rppg-web` MIT WASM)** — validated, working cleanly in browser at \$0 cost.
+- **Production Phase:** Adopt **Option B (`vitallens.js` + VitalLens 2.0 API via a Vercel serverless proxy)** for high-accuracy HRV (10.18 ms SDNN MAE; SDNN, RMSSD, LF/HF + waveforms).
+  - **Budget Plan:** Start with the **\$39 prepaid pack** (250K frames / ~500 scans) → scale to **\$399 prepaid** → transition to **\$199/mo Business** (4M frames / ~8,000 scans) as traffic grows; apply for educational/research discounts where eligible.
+  - **Mandatory Pre-Production Legal Check (Data Sovereignty):** VitalLens processes 40×40px cropped frames ephemerally in RAM ("Process and Delete", never writes video or vitals to disk), **however** VitalLens standard ToS Sections **7.1.2 & 10.4.2** require deleting stored *"Resulting Data"* if Rouast Labs terminates API access. **Action item before scaling:** Email `vitallens@rouast.com` to request a written Custom Plan carve-out confirming Mahakashay Van retains unconditional ownership of historical user HRV records in Supabase even if the API subscription ends (have legal counsel review the DPA).
+- **Fallback Plan:** Keep **Option C (Self-Hosted `open-rppg` Python/JAX microservice)** on record as the fallback if Rouast Labs declines the data-ownership carve-out or if high volume makes self-hosting cheaper—**noting** that `open-rppg` pretrained weights (e.g., `FacePhys`) carry separate academic licenses and must be audited for commercial SaaS compliance before use.
+- **Ruled Out for Now (Kept on Record):** **Option D** (HeartMath Inner Balance Coherence Plus BLE sensor mode / hardware benchmarking).
+
+### Decision 2 — Tongue Scanner (*Jihva Pariksha*) Perception Engine
+- **Demo & Offline Fallback:** Keep **Option A** (on-device Canvas CV in `src/tongueAnalyzer.ts`).
+- **Production Phase:** Adopt **Option D (Hybrid)**:
+  1. **On-Device Pre-Flight & Privacy Crop:** Browser guides tongue alignment, checks brightness/sharpness/glare before calling the API, and crops tightly to the mouth/tongue (so full face never leaves the device).
+  2. **Vercel Serverless → Paid Gemini Vision API (Structured JSON Output):** Extracts the Ayurveda veteran's exact visual checklist (body color, Ama coating thickness/tint/GI location, fissures/midline spine crack, edge scalloping, moisture, 9-organ zone observations). Fits Vercel + Supabase natively with zero GPU servers; paid Gemini API does not train on submitted images.
+  3. **Deterministic Scoring:** Feeds structured JSON into `ayurvedaRubric.ts` before storing results in Supabase.
+  4. **Ephemeral Image Retention (Default):** Discard the cropped tongue photo immediately after JSON extraction; offer an *optional* user opt-in to save private snapshots in Supabase Storage for visual "before vs. after" tracking.
+
+### Decision 3 — Ayurveda Veteran Rubric & Report Authoring
+- **Report Style (Grounded Hybrid):** The veteran's deterministic rubric (`ayurvedaRubric.ts`) locks the exact Dosha scores, Ama level, organ flags, and recommended Mahakashay Van grove first; Gemini then writes a warm, personalized reflection strictly constrained to those approved facts and practices (no invented diagnoses, herbs, or dosages).
+- **Combined Mind–Body Synthesis:** Display individual HRV and *Jihva Pariksha* results, plus generate a **unified HRV + Tongue synthesis** when both scans are completed in a session.
+- **Veteran Authoring Workflow:**
+  - **Phase 1 (Launch):** Veteran edits a structured rubric/sheet, version-controlled in the repo (`src/ayurvedaRubric.ts`).
+  - **Phase 2 (Scale):** Migrate rubric rules and copy to **Supabase** tables with a password-protected admin view so the veteran can update thresholds and wording without code deployments.
+
+### Decision 4 — Mahakashay Van Forest Integration (Groves, Audio & Flow)
+- **Entry & Navigation:** **Guided Arrival Check-In** at the Forest Gate inviting visitors to take a 1–2 minute *Prana & Jihva Check-In* to receive a personalized trail to their recommended pilot grove (*Jivaniya*, *Dipaniya*, *Medhya*, *Balya*, or *Brmhaniya*), with a clear **"Skip & Explore Forest"** button and a permanent **Digital Wellness Centre Pavilion** inside the forest.
+- **Before-and-After Biofeedback Loop:** Prompt visitors for an optional **Post-Tour HRV Re-Scan (60s)** once their grove tour finishes so they can compare their **Before vs. After** HRV/PNS/coherence reports side-by-side (saved in Supabase).
+- **Audio & Prana Pacer:** Upgrade the 5s inhale / 5s exhale pacer with toggleable **spatial forest soundscapes, gentle chime cues, and warm voice guidance** (muted/opt-in by default).
+
+### Decision 5 — Privacy, Access Control, Security & Wellness Positioning
+- **Disclaimers & Privacy Policy:** Display clear wellness disclaimer and biometric privacy/consent notice upfront before camera access. **UI choice:** Do **not** include a self-serve "Delete account & data" button in the user UI *(compliance note: if serving EU/India users under GDPR/DPDP or per VitalLens ToS §7.1.1, handle any legally mandated deletion requests manually via support email / admin workflow)*.
+- **Access Control & VIP Guest Mode:** Require **Supabase Auth login** for general public visitors (protecting paid VitalLens & Gemini API credits). Provide a **Guest Mode exclusively for Admins, Owners, and VIP demo passes** (e.g., admin toggle or single-use VIP/demo invite link) so owners/admins can let a VIP enter without logging in or run a live demo cleanly.
+- **Strict Non-Medical Positioning:** Frame all HRV and *Jihva Pariksha* outputs strictly as **general wellness, relaxation, and traditional Ayurvedic educational guidance**—never medical diagnosis or treatment (aligned with VitalLens ToS §2.5 and avoiding FDA/CDSCO medical-device classification).
+- **Security & Secret Hygiene:** Store `VITALLENS_API_KEY` and `GEMINI_API_KEY` strictly in **Vercel Server Environment Variables** (never in client JS), and enforce **Supabase Row-Level Security (RLS)** on all tables (`hrv_scans`, `tongue_scans`, `wellness_sessions`, `ayurveda_rubric`).
+
+---
+
+## 7. Next Action Checklist for the Main Digital Forest Gemini Account
+
+1. **Email Rouast Labs (`vitallens@rouast.com`)** to confirm educational/research discount eligibility and request a written carve-out on ToS §7.1.2 for historical user HRV records stored in Supabase.
+2. **Create Vercel API Routes** (`/api/hrv-proxy` for `vitallens.js`, `/api/tongue-analyze` for Gemini Vision structured JSON + grounded narrative synthesis) with Supabase Auth verification and Admin/VIP Guest Pass token support.
+3. **Design Supabase Schema + RLS** (`wellness_sessions` linking pre-tour and post-tour `hrv_scans` + `tongue_scans`, `vip_guest_passes`, and Phase 2 `ayurveda_rubric`).
+4. **Embed into Mahakashay Van** using the finalized **Sage** palette (`#2E4D3D`, `#527F5B`, `#A3C9A8`, `#DCEAD9`, `#F7F7F2`), Guided Arrival Check-In, Post-Tour Before/After comparison screen, and toggleable Web Audio / voice Prana pacer.
