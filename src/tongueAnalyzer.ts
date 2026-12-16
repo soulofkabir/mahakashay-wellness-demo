@@ -1,13 +1,23 @@
 export type OverlayMode = "original" | "zones" | "coating" | "cracks" | "mask";
 
 export interface ZoneMetric {
-  id: "tip" | "center" | "left" | "right" | "root";
+  id:
+    | "heart_tip"
+    | "left_lung"
+    | "right_lung"
+    | "stomach"
+    | "spleen_pancreas"
+    | "liver"
+    | "colon"
+    | "left_kidney"
+    | "right_kidney";
   label: string;
   sanskrit: string;
   organs: string;
   coatingPct: number;
   rednessScore: number; // 0..100
   brightness: number; // 0..100
+  status: "balanced" | "coated" | "heat";
 }
 
 export interface TongueFeatures {
@@ -29,11 +39,13 @@ export interface TongueFeatures {
     coveragePct: number; // 0..100
     thickness: "Minimal / Clear" | "Thin" | "Moderate" | "Thick";
     tint: "Clear" | "White" | "Yellowish" | "Grey-Brown";
+    giLocation: "Clear GI" | "Upper / Middle GI (Stomach & Small Intestine)" | "Lower GI (Colon / Large Intestine)" | "Widespread GI Ama";
   };
   cracks: {
     score: number; // 0..10
     severity: "None / Minimal" | "Mild Fissures" | "Pronounced Cracks";
     crackPixelPct: number;
+    midlineSpineCrack: boolean; // central longitudinal fissure along spine axis
   };
   moisture: {
     label: "Dry (Ruksha)" | "Balanced (Snigdha)" | "Excess Moisture (Kleda)";
@@ -43,6 +55,11 @@ export interface TongueFeatures {
     score: number; // 0..10
     label: "Smooth" | "Mildly Scalloped" | "Markedly Scalloped";
   };
+  shape: {
+    aspectRatio: number; // width / height
+    label: "Narrow / Thin (Vata tendency)" | "Balanced Proportion" | "Wide / Swollen (Kapha tendency)";
+  };
+  redTipFlag: boolean;
   zones: ZoneMetric[];
 }
 
@@ -82,17 +99,14 @@ function rgbToHex(r: number, g: number, b: number): string {
 }
 
 /**
- * On-device tongue perception pipeline:
- * 1. Isolates tongue region inside the central anatomical guide using HSV/color heuristics.
- * 2. Extracts body color, coating (Ama) coverage & tint, fissure/crack valleys, sheen/moisture,
- *    edge irregularity, and 5-zone Ayurvedic organ-region metrics.
- * 3. Renders diagnostic overlays for transparent review.
+ * Enhanced on-device Jihva Pariksha perception pipeline:
+ * Extracts classical 9-organ Ayurvedic tongue regions, midline spine crack,
+ * GI-tract Ama localization, Red Tip indicator, shape ratio, coating %, cracks, moisture, and margins.
  */
 export function analyzeTongueImage(
   sourceCanvas: HTMLCanvasElement,
   source: "webcam" | "upload"
 ): TongueAnalysisResult {
-  // Standardize working resolution for fast, deterministic CV
   const targetW = 360;
   const targetH = Math.round((sourceCanvas.height / sourceCanvas.width) * targetW) || 270;
 
@@ -112,13 +126,12 @@ export function analyzeTongueImage(
   const crackMask = new Uint8Array(totalPx);
   const luma = new Float32Array(totalPx);
 
-  // Anatomical tongue guide ellipse (centered slightly lower for protruded tongue)
   const cx = targetW * 0.5;
   const cy = targetH * 0.54;
   const rx = targetW * 0.27;
   const ry = targetH * 0.36;
 
-  // Pass 1: Compute luminance + initial tongue tissue mask inside guide
+  // Pass 1: Tissue segmentation inside anatomical guide
   let maskCount = 0;
   let minY = targetH;
   let maxY = 0;
@@ -137,15 +150,13 @@ export function analyzeTongueImage(
 
       const dx = (x - cx) / rx;
       const dy = (y - cy) / ry;
-      // Slightly tapered bottom for natural tongue silhouette
       const taper = dy > 0 ? 1 + dy * 0.25 : 1;
       const inGuide = (dx * taper) * (dx * taper) + dy * dy <= 1.0;
       if (!inGuide) continue;
 
       const [h, s, v] = rgbToHsv(r, g, b);
-      // Exclude deep dark oral cavity shadows & pure background greens/blues
       const isDarkShadow = v < 0.18 || lum < 40;
-      const isTongueHue = h <= 58 || h >= 305 || s < 0.26; // pink/red/yellowish/white-coated
+      const isTongueHue = h <= 58 || h >= 305 || s < 0.26;
       const isRedDominantOrCoated = r >= g * 0.86 && r >= b * 0.84;
 
       if (!isDarkShadow && isTongueHue && isRedDominantOrCoated) {
@@ -159,7 +170,6 @@ export function analyzeTongueImage(
     }
   }
 
-  // Fallback if lighting/angle caused very small mask: use inner guide core
   if (maskCount < totalPx * 0.03) {
     maskCount = 0;
     minY = targetH;
@@ -186,30 +196,51 @@ export function analyzeTongueImage(
   const boxW = Math.max(1, maxX - minX);
   const boxH = Math.max(1, maxY - minY);
 
-  // Pass 2: Extract color, coating (Ama), sheen/moisture, and 5-zone statistics
-  let sumLum = 0;
-  let bodyR = 0;
-  let bodyG = 0;
-  let bodyB = 0;
-  let bodyCount = 0;
-
-  let coatCount = 0;
-  let coatYellowVotes = 0;
-  let coatGreyVotes = 0;
-  let sheenCount = 0;
-
   type ZoneKey = ZoneMetric["id"];
   const zoneAccum: Record<
     ZoneKey,
     { count: number; coat: number; redness: number; lum: number }
   > = {
-    tip: { count: 0, coat: 0, redness: 0, lum: 0 },
-    center: { count: 0, coat: 0, redness: 0, lum: 0 },
-    left: { count: 0, coat: 0, redness: 0, lum: 0 },
-    right: { count: 0, coat: 0, redness: 0, lum: 0 },
-    root: { count: 0, coat: 0, redness: 0, lum: 0 },
+    heart_tip: { count: 0, coat: 0, redness: 0, lum: 0 },
+    left_lung: { count: 0, coat: 0, redness: 0, lum: 0 },
+    right_lung: { count: 0, coat: 0, redness: 0, lum: 0 },
+    stomach: { count: 0, coat: 0, redness: 0, lum: 0 },
+    spleen_pancreas: { count: 0, coat: 0, redness: 0, lum: 0 },
+    liver: { count: 0, coat: 0, redness: 0, lum: 0 },
+    colon: { count: 0, coat: 0, redness: 0, lum: 0 },
+    left_kidney: { count: 0, coat: 0, redness: 0, lum: 0 },
+    right_kidney: { count: 0, coat: 0, redness: 0, lum: 0 },
   };
 
+  let sumLum = 0;
+  let bodyR = 0;
+  let bodyG = 0;
+  let bodyB = 0;
+  let bodyCount = 0;
+  let coatCount = 0;
+  let coatYellowVotes = 0;
+  let coatGreyVotes = 0;
+  let sheenCount = 0;
+
+  // Map (nx, ny) -> classical 9-organ Ayurvedic tongue chart
+  // ny: 0 = root (top), 1 = tip (bottom); nx: 0 = viewer left, 1 = viewer right
+  const classifyOrganZone = (nx: number, ny: number): ZoneKey => {
+    if (ny >= 0.72) {
+      if (nx < 0.34) return "left_lung";
+      if (nx > 0.66) return "right_lung";
+      return "heart_tip";
+    }
+    if (ny <= 0.3) {
+      if (nx < 0.32) return "left_kidney";
+      if (nx > 0.68) return "right_kidney";
+      return "colon";
+    }
+    if (nx < 0.3) return "spleen_pancreas";
+    if (nx > 0.7) return "liver";
+    return "stomach";
+  };
+
+  // Pass 2: Color, Coating, Moisture, 9-Zone Organ Stats
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
       const idx = y * targetW + x;
@@ -223,12 +254,8 @@ export function analyzeTongueImage(
       sumLum += lum;
 
       const [h, s, v] = rgbToHsv(r, g, b);
-      // Specular moisture highlight (bright, very low saturation)
-      if (lum > 225 && s < 0.14) {
-        sheenCount++;
-      }
+      if (lum > 225 && s < 0.14) sheenCount++;
 
-      // Coating detection: lower redness relative to green/blue, higher whiteness or yellow/grey tint
       const rednessGap = (r - (g + b) * 0.5) / 255;
       const isWhiteCoat = s < 0.24 && v > 0.48 && rednessGap < 0.14;
       const isYellowCoat = h >= 24 && h <= 62 && s >= 0.16 && v > 0.42 && g > b * 1.08;
@@ -247,17 +274,9 @@ export function analyzeTongueImage(
         bodyCount++;
       }
 
-      // Map normalized coordinates inside tongue bounding box to 5 Ayurvedic zones
-      // Note: in a protruded tongue photo, bottom = Tip (Agra), top = Root (Moola)
-      const ny = (y - minY) / boxH; // 0 = root (top), 1 = tip (bottom)
-      const nx = (x - minX) / boxW; // 0 = viewer left, 1 = viewer right
-      let z: ZoneKey = "center";
-      if (ny >= 0.72) z = "tip";
-      else if (ny <= 0.28) z = "root";
-      else if (nx < 0.27) z = "left";
-      else if (nx > 0.73) z = "right";
-      else z = "center";
-
+      const ny = (y - minY) / boxH;
+      const nx = (x - minX) / boxW;
+      const z = classifyOrganZone(nx, ny);
       const acc = zoneAccum[z];
       acc.count++;
       if (isCoated) acc.coat++;
@@ -266,15 +285,19 @@ export function analyzeTongueImage(
     }
   }
 
-  // Pass 3: Local dark-valley crack/fissure detection inside interior of tongue mask
+  // Pass 3: Interior crack detection + central spine-line crack check
   let crackCount = 0;
   let interiorCount = 0;
+  let midlineCrackPx = 0;
+  let midlineInteriorPx = 0;
   const rad = 3;
+  const midX = minX + boxW * 0.5;
+  const midBand = boxW * 0.08;
+
   for (let y = minY + rad; y <= maxY - rad; y++) {
     for (let x = minX + rad; x <= maxX - rad; x++) {
       const idx = y * targetW + x;
       if (!mask[idx]) continue;
-      // Only inspect interior pixels (skip outer border so shadow edges aren't counted as cracks)
       if (
         !mask[(y - rad) * targetW + x] ||
         !mask[(y + rad) * targetW + x] ||
@@ -284,24 +307,22 @@ export function analyzeTongueImage(
         continue;
       }
       interiorCount++;
+      const inMidline = Math.abs(x - midX) <= midBand && y > minY + boxH * 0.2 && y < maxY - boxH * 0.15;
+      if (inMidline) midlineInteriorPx++;
 
       const centerL = luma[idx];
-      const leftL = luma[y * targetW + (x - rad)];
-      const rightL = luma[y * targetW + (x + rad)];
-      const topL = luma[(y - rad) * targetW + x];
-      const botL = luma[(y + rad) * targetW + x];
-
-      // Dark linear valley either horizontally or vertically
-      const horizValley = Math.min(leftL, rightL) - centerL;
-      const vertValley = Math.min(topL, botL) - centerL;
+      const horizValley = Math.min(luma[y * targetW + (x - rad)], luma[y * targetW + (x + rad)]) - centerL;
+      const vertValley = Math.min(luma[(y - rad) * targetW + x], luma[(y + rad) * targetW + x]) - centerL;
       if (horizValley > 14 || vertValley > 14) {
         crackMask[idx] = 1;
         crackCount++;
+        if (inMidline && horizValley > 14) midlineCrackPx++;
       }
     }
   }
+  const midlineSpineCrack = midlineInteriorPx > 20 && midlineCrackPx / midlineInteriorPx > 0.06;
 
-  // Pass 4: Edge scalloping / lateral contour undulation
+  // Pass 4: Edge scalloping
   const leftEdges: number[] = [];
   const rightEdges: number[] = [];
   for (let y = Math.round(minY + boxH * 0.2); y <= Math.round(maxY - boxH * 0.15); y += 2) {
@@ -337,7 +358,16 @@ export function analyzeTongueImage(
         ? "Mildly Scalloped"
         : "Smooth";
 
-  // Aggregate body color
+  // Shape / aspect ratio
+  const aspectRatio = Number((boxW / boxH).toFixed(2));
+  const shapeLabel: TongueFeatures["shape"]["label"] =
+    aspectRatio < 0.66
+      ? "Narrow / Thin (Vata tendency)"
+      : aspectRatio > 0.92
+        ? "Wide / Swollen (Kapha tendency)"
+        : "Balanced Proportion";
+
+  // Color & lighting
   const avgLum = sumLum / Math.max(1, maskCount);
   const lightingQuality: TongueFeatures["lightingQuality"] =
     avgLum < 72 ? "dim" : avgLum > 215 ? "overexposed" : "good";
@@ -362,7 +392,7 @@ export function analyzeTongueImage(
     bodyColorLabel = "Red";
   }
 
-  // Aggregate coating
+  // Coating & GI-tract localization
   const coveragePct = Math.round((coatCount / Math.max(1, maskCount)) * 100);
   const thickness: TongueFeatures["coating"]["thickness"] =
     coveragePct < 12
@@ -380,7 +410,20 @@ export function analyzeTongueImage(
     else tint = "White";
   }
 
-  // Aggregate cracks
+  const rootCoatPct = Math.round(
+    (zoneAccum.colon.coat / Math.max(1, zoneAccum.colon.count)) * 100
+  );
+  const midCoatPct = Math.round(
+    (zoneAccum.stomach.coat / Math.max(1, zoneAccum.stomach.count)) * 100
+  );
+  let giLocation: TongueFeatures["coating"]["giLocation"] = "Clear GI";
+  if (coveragePct >= 45) giLocation = "Widespread GI Ama";
+  else if (rootCoatPct >= 28 && rootCoatPct > midCoatPct + 8)
+    giLocation = "Lower GI (Colon / Large Intestine)";
+  else if (midCoatPct >= 24) giLocation = "Upper / Middle GI (Stomach & Small Intestine)";
+  else if (coveragePct >= 18) giLocation = "Lower GI (Colon / Large Intestine)";
+
+  // Cracks & moisture
   const crackPixelPct = Number(((crackCount / Math.max(1, interiorCount)) * 100).toFixed(2));
   const crackScore = Math.min(10, Number((crackPixelPct * 2.4).toFixed(1)));
   const crackSeverity: TongueFeatures["cracks"]["severity"] =
@@ -390,7 +433,6 @@ export function analyzeTongueImage(
         ? "Mild Fissures"
         : "None / Minimal";
 
-  // Aggregate moisture
   const sheenPct = Number(((sheenCount / Math.max(1, maskCount)) * 100).toFixed(2));
   const moistureLabel: TongueFeatures["moisture"]["label"] =
     sheenPct < 0.35
@@ -405,84 +447,89 @@ export function analyzeTongueImage(
     sanskrit: string;
     organs: string;
   }> = [
-    { id: "tip", label: "Tip", sanskrit: "Agra", organs: "Heart & Lungs (Prana)" },
-    { id: "center", label: "Center", sanskrit: "Madhya", organs: "Stomach & Agni" },
-    { id: "left", label: "Left Margin", sanskrit: "Vama Parshva", organs: "Liver / Spleen" },
-    { id: "right", label: "Right Margin", sanskrit: "Dakshina Parshva", organs: "Gallbladder / Liver" },
-    { id: "root", label: "Root / Back", sanskrit: "Moola", organs: "Colon & Kidneys (Apana)" },
+    { id: "heart_tip", label: "Heart & Thyroid", sanskrit: "Agra (Tip)", organs: "Heart, Sadhaka Pitta" },
+    { id: "left_lung", label: "Left Lung", sanskrit: "Vama Agra", organs: "Left Lung & Prana" },
+    { id: "right_lung", label: "Right Lung", sanskrit: "Dakshina Agra", organs: "Right Lung & Prana" },
+    { id: "stomach", label: "Stomach & Small Int.", sanskrit: "Madhya", organs: "Agni & Pachaka Pitta" },
+    { id: "spleen_pancreas", label: "Spleen & Pancreas", sanskrit: "Vama Parshva", organs: "Spleen / Pancreas" },
+    { id: "liver", label: "Liver & Gallbladder", sanskrit: "Dakshina Parshva", organs: "Liver / Ranjaka Pitta" },
+    { id: "colon", label: "Colon (Large Int.)", sanskrit: "Moola (Root)", organs: "Colon & Apana Vata" },
+    { id: "left_kidney", label: "Left Kidney", sanskrit: "Vama Moola", organs: "Left Kidney & Adrenals" },
+    { id: "right_kidney", label: "Right Kidney", sanskrit: "Dakshina Moola", organs: "Right Kidney & Adrenals" },
   ];
 
   const zones: ZoneMetric[] = zoneMeta.map((zm) => {
     const acc = zoneAccum[zm.id];
     const c = Math.max(1, acc.count);
+    const coatingPct = Math.round((acc.coat / c) * 100);
+    const rednessScore = Math.round(acc.redness / c);
+    const status: ZoneMetric["status"] =
+      coatingPct >= 34 ? "coated" : rednessScore >= 48 ? "heat" : "balanced";
     return {
       ...zm,
-      coatingPct: Math.round((acc.coat / c) * 100),
-      rednessScore: Math.round(acc.redness / c),
+      coatingPct,
+      rednessScore,
       brightness: Math.round(acc.lum / c),
+      status,
     };
   });
 
-  // Build visual overlay ImageData buffers
+  const heartZone = zones.find((z) => z.id === "heart_tip");
+  const redTipFlag = Boolean(
+    heartZone && (heartZone.rednessScore >= 46 || heartZone.rednessScore > rednessIdx + 9)
+  );
+
+  // Build visual overlay buffers
   const makeOverlay = (mode: OverlayMode): ImageData => {
     const out = new ImageData(new Uint8ClampedArray(data), targetW, targetH);
     const d = out.data;
-
     if (mode === "original") return out;
 
     for (let y = 0; y < targetH; y++) {
       for (let x = 0; x < targetW; x++) {
         const idx = y * targetW + x;
         const p = idx * 4;
-        const inMask = mask[idx] === 1;
-
-        if (!inMask) {
-          // Dim background outside segmented tongue
-          d[p] = Math.round(d[p] * 0.28);
-          d[p + 1] = Math.round(d[p + 1] * 0.32);
-          d[p + 2] = Math.round(d[p + 2] * 0.3);
+        if (!mask[idx]) {
+          d[p] = Math.round(d[p] * 0.25);
+          d[p + 1] = Math.round(d[p + 1] * 0.3);
+          d[p + 2] = Math.round(d[p + 2] * 0.28);
           continue;
         }
 
         if (mode === "mask") {
-          d[p] = Math.round(d[p] * 0.65 + 79 * 0.35);
-          d[p + 1] = Math.round(d[p + 1] * 0.65 + 209 * 0.35);
-          d[p + 2] = Math.round(d[p + 2] * 0.65 + 165 * 0.35);
+          d[p] = Math.round(d[p] * 0.62 + 74 * 0.38);
+          d[p + 1] = Math.round(d[p + 1] * 0.62 + 222 * 0.38);
+          d[p + 2] = Math.round(d[p + 2] * 0.62 + 128 * 0.38);
         } else if (mode === "coating") {
           if (coatMask[idx]) {
-            d[p] = Math.round(d[p] * 0.35 + 245 * 0.65);
-            d[p + 1] = Math.round(d[p + 1] * 0.35 + 196 * 0.65);
-            d[p + 2] = Math.round(d[p + 2] * 0.35 + 81 * 0.65);
+            d[p] = Math.round(d[p] * 0.3 + 250 * 0.7);
+            d[p + 1] = Math.round(d[p + 1] * 0.3 + 204 * 0.7);
+            d[p + 2] = Math.round(d[p + 2] * 0.3 + 21 * 0.7);
           }
         } else if (mode === "cracks") {
           if (crackMask[idx]) {
-            d[p] = 248;
-            d[p + 1] = 104;
-            d[p + 2] = 104;
+            d[p] = 244;
+            d[p + 1] = 63;
+            d[p + 2] = 94;
           }
         } else if (mode === "zones") {
           const ny = (y - minY) / boxH;
           const nx = (x - minX) / boxW;
-          let tintRgb: [number, number, number] = [79, 209, 165]; // center
-          if (ny >= 0.72) tintRgb = [235, 118, 118]; // tip (Heart/Lungs)
-          else if (ny <= 0.28) tintRgb = [132, 168, 240]; // root (Colon/Kidneys)
-          else if (nx < 0.27 || nx > 0.73) tintRgb = [217, 185, 120]; // sides (Liver/GB)
+          const z = classifyOrganZone(nx, ny);
+          let tintRgb: [number, number, number] = [52, 211, 153]; // stomach
+          if (z === "heart_tip") tintRgb = [244, 114, 182];
+          else if (z === "left_lung" || z === "right_lung") tintRgb = [56, 189, 248];
+          else if (z === "liver" || z === "spleen_pancreas") tintRgb = [251, 191, 36];
+          else if (z === "colon") tintRgb = [167, 139, 250];
+          else if (z === "left_kidney" || z === "right_kidney") tintRgb = [99, 102, 241];
 
-          d[p] = Math.round(d[p] * 0.68 + tintRgb[0] * 0.32);
-          d[p + 1] = Math.round(d[p + 1] * 0.68 + tintRgb[1] * 0.32);
-          d[p + 2] = Math.round(d[p + 2] * 0.68 + tintRgb[2] * 0.32);
+          d[p] = Math.round(d[p] * 0.65 + tintRgb[0] * 0.35);
+          d[p + 1] = Math.round(d[p + 1] * 0.65 + tintRgb[1] * 0.35);
+          d[p + 2] = Math.round(d[p + 2] * 0.65 + tintRgb[2] * 0.35);
         }
       }
     }
     return out;
-  };
-
-  const overlays: Record<OverlayMode, ImageData> = {
-    original: makeOverlay("original"),
-    zones: makeOverlay("zones"),
-    coating: makeOverlay("coating"),
-    cracks: makeOverlay("cracks"),
-    mask: makeOverlay("mask"),
   };
 
   return {
@@ -505,11 +552,13 @@ export function analyzeTongueImage(
         coveragePct,
         thickness,
         tint,
+        giLocation,
       },
       cracks: {
         score: crackScore,
         severity: crackSeverity,
         crackPixelPct,
+        midlineSpineCrack,
       },
       moisture: {
         label: moistureLabel,
@@ -519,9 +568,20 @@ export function analyzeTongueImage(
         score: scallopScore,
         label: scallopLabel,
       },
+      shape: {
+        aspectRatio,
+        label: shapeLabel,
+      },
+      redTipFlag,
       zones,
     },
-    overlays,
+    overlays: {
+      original: makeOverlay("original"),
+      zones: makeOverlay("zones"),
+      coating: makeOverlay("coating"),
+      cracks: makeOverlay("cracks"),
+      mask: makeOverlay("mask"),
+    },
     width: targetW,
     height: targetH,
   };

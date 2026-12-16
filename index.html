@@ -7,18 +7,26 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
+    <!-- Ambient Enchanted Forest Aura Orbs -->
+    <div class="bg-aurora" aria-hidden="true">
+      <div class="orb orb-emerald"></div>
+      <div class="orb orb-violet"></div>
+      <div class="orb orb-gold"></div>
+      <div class="orb orb-cyan"></div>
+    </div>
+
     <div class="app-shell">
-      <header class="topbar">
+      <header class="topbar glass-card">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">🌿</div>
           <div>
             <h1>Mahakashay Van</h1>
-            <p class="subtitle">Digital Wellness Centre · Facial HRV &amp; Jihva Pariksha Prototype</p>
+            <p class="subtitle">Digital Wellness Centre · Contactless HRV &amp; Jihva Pariksha</p>
           </div>
         </div>
 
@@ -46,10 +54,10 @@
         </nav>
 
         <div class="header-badges">
-          <span class="pill pill-jade">100% On-Device</span>
-          <span class="pill pill-gold" id="backend-badge">Camera: Idle</span>
-          <button id="btn-export-combined" class="btn btn-ghost btn-sm" hidden>
-            Export Combined Report
+          <span class="pill pill-lime">100% On-Device</span>
+          <span class="pill pill-violet" id="backend-badge">Camera: Idle</span>
+          <button id="btn-export-combined" class="btn btn-gold btn-sm" hidden>
+            Export Combined JSON
           </button>
         </div>
       </header>
@@ -57,7 +65,8 @@
       <!-- ===================== VIEW 1: FACIAL HRV SCANNER ===================== -->
       <div id="view-hrv" class="view-section">
         <main class="grid">
-          <section class="panel camera-panel">
+          <!-- Left: Camera + Heart Aura + Controls -->
+          <section class="panel glass-card">
             <div class="panel-header">
               <h2>Prana &amp; Pulse Scan</h2>
               <div class="scan-timer" id="scan-timer">00:00 / 01:00</div>
@@ -68,12 +77,20 @@
               <div class="face-guide" id="face-guide">
                 <div class="face-oval"></div>
                 <div class="guide-caption" id="guide-caption">
-                  Sit in even front lighting and center your face in the oval
+                  Sit in even front lighting and center your face in the luminous oval
                 </div>
               </div>
               <div class="overlay-top-left">
                 <span class="status-dot" id="status-dot"></span>
                 <span id="status-text">Ready to scan</span>
+              </div>
+              <!-- Floating iridescent heart pulse badge -->
+              <div class="heart-aura-badge" id="heart-aura-badge">
+                <span class="heart-icon" id="heart-icon">💜</span>
+                <div>
+                  <strong id="aura-bpm">--</strong>
+                  <small>BPM</small>
+                </div>
               </div>
               <div class="overlay-bottom" id="coaching-banner" hidden></div>
             </div>
@@ -83,7 +100,7 @@
             </div>
 
             <div class="controls-row">
-              <button id="btn-start" class="btn btn-primary">Start 60s HRV Scan</button>
+              <button id="btn-start" class="btn btn-lime">Start 60s HRV Scan</button>
               <button id="btn-stop" class="btn btn-secondary" disabled>Stop</button>
               <label
                 class="toggle-inline"
@@ -96,31 +113,51 @@
 
             <div class="breath-bar">
               <div class="breath-info">
-                <span class="breath-label">Optional Prana Pacer (5s inhale / 5s exhale)</span>
+                <span class="breath-label">Prana Coherence Pacer (5s inhale / 5s exhale)</span>
                 <span class="breath-phase" id="breath-phase">Off</span>
               </div>
               <button id="btn-breath" class="btn btn-ghost">Enable Pacer</button>
             </div>
+
+            <!-- Live Waveform + Poincaré Plot side-by-side -->
+            <div class="charts-row">
+              <div class="waveform-box">
+                <div class="waveform-header">
+                  <span>Live BVP Pulse Wave</span>
+                  <span class="mono" id="sample-stats">0 frames</span>
+                </div>
+                <canvas id="waveform-canvas" width="420" height="120"></canvas>
+              </div>
+              <div class="waveform-box poincare-box">
+                <div class="waveform-header">
+                  <span>Poincaré (RRₙ vs RRₙ₊₁)</span>
+                  <span class="mono" id="beat-stats">0 beats</span>
+                </div>
+                <canvas id="poincare-canvas" width="160" height="120"></canvas>
+              </div>
+            </div>
           </section>
 
-          <section class="panel metrics-panel">
+          <!-- Right: Kubios-Style Autonomic Gauges + Full HRV Parameters -->
+          <section class="panel glass-card">
             <div class="panel-header">
-              <h2>Live Biometrics</h2>
+              <h2>Autonomic &amp; HRV Overview</h2>
               <span class="roi-label" id="roi-label">Tracking: —</span>
             </div>
 
+            <!-- Primary 4 Luminous Metric Cards -->
             <div class="metric-cards">
-              <article class="metric-card">
+              <article class="metric-card card-violet">
                 <div class="metric-title">Heart Rate</div>
                 <div class="metric-value">
                   <span id="val-bpm">--</span>
-                  <span class="metric-unit">BPM</span>
+                  <span class="metric-unit">bpm</span>
                 </div>
-                <div class="metric-sub" id="sub-bpm">Warmup takes ~10 seconds</div>
+                <div class="metric-sub" id="sub-bpm">Warmup takes ~10s</div>
               </article>
 
-              <article class="metric-card metric-card-accent">
-                <div class="metric-title">HRV (RMSSD)</div>
+              <article class="metric-card card-cyan">
+                <div class="metric-title">RMSSD (HRV)</div>
                 <div class="metric-value">
                   <span id="val-hrv">--</span>
                   <span class="metric-unit">ms</span>
@@ -128,16 +165,16 @@
                 <div class="metric-sub" id="sub-hrv">Stabilizes after 20–30s</div>
               </article>
 
-              <article class="metric-card">
+              <article class="metric-card card-emerald">
                 <div class="metric-title">Respiration</div>
                 <div class="metric-value">
                   <span id="val-resp">--</span>
                   <span class="metric-unit">BrPM</span>
                 </div>
-                <div class="metric-sub" id="sub-resp">Estimated from pulse modulation</div>
+                <div class="metric-sub" id="sub-resp">Pulse-derived breathing</div>
               </article>
 
-              <article class="metric-card">
+              <article class="metric-card card-gold">
                 <div class="metric-title">Signal Quality</div>
                 <div class="metric-value">
                   <span id="val-quality">--</span>
@@ -147,25 +184,67 @@
               </article>
             </div>
 
-            <div class="waveform-box">
-              <div class="waveform-header">
-                <span>Live Blood Volume Pulse (rPPG Waveform)</span>
-                <span class="mono" id="sample-stats">0 samples</span>
+            <!-- Kubios-Style PNS & SNS Centered Gauges -->
+            <div class="kubios-gauges">
+              <div class="gauge-item">
+                <div class="gauge-labels">
+                  <span><strong>PNS Index</strong> <small>(Parasympathetic / Recovery)</small></span>
+                  <span class="gauge-pill pill-pns" id="val-pns">—</span>
+                </div>
+                <div class="centered-bar">
+                  <div class="zero-tick"></div>
+                  <div class="centered-fill fill-pns" id="bar-pns"></div>
+                </div>
+                <div class="gauge-scale"><span>-3</span><span>0</span><span>+3</span></div>
               </div>
-              <canvas id="waveform-canvas" width="600" height="140"></canvas>
+
+              <div class="gauge-item">
+                <div class="gauge-labels">
+                  <span><strong>SNS Index</strong> <small>(Sympathetic / Stress Load)</small></span>
+                  <span class="gauge-pill pill-sns" id="val-sns">—</span>
+                </div>
+                <div class="centered-bar">
+                  <div class="zero-tick"></div>
+                  <div class="centered-fill fill-sns" id="bar-sns"></div>
+                </div>
+                <div class="gauge-scale"><span>-3</span><span>0</span><span>+3</span></div>
+              </div>
+            </div>
+
+            <!-- Kubios-Style Full HRV Parameters Table -->
+            <div class="kubios-table-box">
+              <div class="kubios-table-title">
+                <span>HRV Parameters (Kubios-Style Suite)</span>
+                <small>Updates live as beats accumulate</small>
+              </div>
+              <div class="kubios-grid">
+                <div class="k-row"><span>Mean RR</span><strong id="k-mean-rr">-- ms</strong></div>
+                <div class="k-row"><span>SDNN</span><strong id="k-sdnn">-- ms</strong></div>
+                <div class="k-row"><span>Poincaré SD1</span><strong id="k-sd1">-- ms</strong></div>
+                <div class="k-row"><span>Poincaré SD2</span><strong id="k-sd2">-- ms</strong></div>
+                <div class="k-row"><span>Stress Index (√SI)</span><strong id="k-si">--</strong></div>
+                <div class="k-row"><span>Respiratory Rate</span><strong id="k-resp">-- /min</strong></div>
+                <div class="k-row"><span>LF Power</span><strong id="k-lf">-- ms²</strong></div>
+                <div class="k-row"><span>HF Power</span><strong id="k-hf">-- ms²</strong></div>
+                <div class="k-row"><span>LF Power (n.u.)</span><strong id="k-lf-nu">-- %</strong></div>
+                <div class="k-row"><span>HF Power (n.u.)</span><strong id="k-hf-nu">-- %</strong></div>
+                <div class="k-row k-row-wide">
+                  <span>LF / HF Ratio (Sympathovagal Balance)</span>
+                  <strong id="k-lf-hf">--</strong>
+                </div>
+              </div>
             </div>
 
             <div class="summary-box" id="summary-box" hidden>
               <div class="summary-header">
                 <h3>HRV Wellness Snapshot</h3>
                 <div class="summary-actions">
-                  <button id="btn-go-tongue" class="btn btn-primary btn-sm">
+                  <button id="btn-go-tongue" class="btn btn-lime btn-sm">
                     Continue to Tongue Scan →
                   </button>
                   <button id="btn-export" class="btn btn-ghost btn-sm">Download JSON</button>
                 </div>
               </div>
-              <div class="summary-grid" id="summary-grid"></div>
               <p class="summary-note" id="summary-note"></p>
             </div>
 
@@ -177,9 +256,9 @@
             </div>
 
             <footer class="disclaimer">
-              Powered by <code>@elata-biosciences/rppg-web</code> (MIT). Runs 100% locally in
-              your browser—no video leaves your device. For wellness demo use only; not a medical
-              device.
+              Powered by <code>@elata-biosciences/rppg-web</code> (MIT) + on-device Kubios-style
+              HRV analytics. 100% browser-side, zero video uploaded. Wellness prototype only; not a
+              medical device.
             </footer>
           </section>
         </main>
@@ -188,7 +267,7 @@
       <!-- ===================== VIEW 2: JIHVA PARIKSHA (TONGUE SCANNER) ===================== -->
       <div id="view-tongue" class="view-section" hidden>
         <main class="grid">
-          <section class="panel camera-panel">
+          <section class="panel glass-card">
             <div class="panel-header">
               <h2>Jihva Pariksha Capture</h2>
               <span class="scan-timer" id="tongue-lighting-badge">Lighting: —</span>
@@ -200,11 +279,12 @@
 
               <div class="tongue-guide" id="tongue-guide">
                 <div class="tongue-outline">
-                  <span class="zone-tag zone-tag-top">Root (Moola)</span>
-                  <span class="zone-tag zone-tag-bottom">Tip (Agra)</span>
+                  <span class="zone-tag zone-tag-top">Root · Colon / Kidneys</span>
+                  <span class="zone-tag zone-tag-mid">Center · Stomach / Liver</span>
+                  <span class="zone-tag zone-tag-bottom">Tip · Heart / Lungs</span>
                 </div>
                 <div class="guide-caption" id="tongue-guide-caption">
-                  Relax your tongue forward in bright, neutral lighting inside the guide
+                  Relax your tongue forward in bright, neutral light inside the guide
                 </div>
               </div>
 
@@ -217,7 +297,7 @@
             </div>
 
             <div class="overlay-tabs" id="overlay-tabs" hidden>
-              <button class="overlay-btn active" data-overlay="zones">5 Ayurvedic Zones</button>
+              <button class="overlay-btn active" data-overlay="zones">9 Organ Zones</button>
               <button class="overlay-btn" data-overlay="coating">Ama Coating</button>
               <button class="overlay-btn" data-overlay="cracks">Fissures / Cracks</button>
               <button class="overlay-btn" data-overlay="mask">Tongue Mask</button>
@@ -225,7 +305,7 @@
             </div>
 
             <div class="controls-row" style="margin-top: 14px">
-              <button id="btn-tongue-cam" class="btn btn-primary">Start Tongue Camera</button>
+              <button id="btn-tongue-cam" class="btn btn-lime">Start Tongue Camera</button>
               <button id="btn-tongue-capture" class="btn btn-gold" disabled>
                 Capture (3s Timer)
               </button>
@@ -236,16 +316,70 @@
               </label>
             </div>
 
-            <div class="capture-tips">
-              <strong>Best Practice for Jihva Pariksha:</strong> Avoid coffee, tea, or turmeric
-              right before scanning; face natural daylight or a neutral white lamp so coating
-              color and redness are measured accurately.
+            <!-- Interactive Classical Ayurvedic Tongue Organ Map SVG -->
+            <div class="organ-chart-card">
+              <div class="organ-chart-header">
+                <h3>Classical Ayurvedic Tongue Organ Map</h3>
+                <div class="chart-legend">
+                  <span class="leg leg-ok">Balanced</span>
+                  <span class="leg leg-ama">Ama Coating</span>
+                  <span class="leg leg-heat">Pitta Heat</span>
+                </div>
+              </div>
+              <div class="organ-chart-layout">
+                <svg
+                  id="tongue-organ-svg"
+                  viewBox="0 0 220 260"
+                  class="tongue-svg"
+                  role="img"
+                  aria-label="Ayurvedic 9-zone tongue organ chart"
+                >
+                  <!-- Outer silhouette -->
+                  <path
+                    d="M 42 22 Q 110 8 178 22 Q 198 110 176 196 Q 154 246 110 250 Q 66 246 44 196 Q 22 110 42 22 Z"
+                    class="svg-tongue-base"
+                  />
+                  <!-- Root: Kidneys & Colon -->
+                  <ellipse id="svg-z-left_kidney" cx="65" cy="54" rx="22" ry="26" class="svg-zone" />
+                  <ellipse id="svg-z-right_kidney" cx="155" cy="54" rx="22" ry="26" class="svg-zone" />
+                  <rect id="svg-z-colon" x="88" y="26" width="44" height="54" rx="16" class="svg-zone" />
+                  <!-- Middle: Spleen/Pancreas, Stomach, Liver -->
+                  <ellipse id="svg-z-spleen_pancreas" cx="56" cy="128" rx="21" ry="40" class="svg-zone" />
+                  <ellipse id="svg-z-liver" cx="164" cy="128" rx="21" ry="40" class="svg-zone" />
+                  <ellipse id="svg-z-stomach" cx="110" cy="128" rx="32" ry="44" class="svg-zone" />
+                  <!-- Tip: Lungs & Heart -->
+                  <ellipse id="svg-z-left_lung" cx="72" cy="198" rx="20" ry="24" class="svg-zone" />
+                  <ellipse id="svg-z-right_lung" cx="148" cy="198" rx="20" ry="24" class="svg-zone" />
+                  <ellipse id="svg-z-heart_tip" cx="110" cy="214" rx="24" ry="24" class="svg-zone" />
+                  <!-- Central Spine Line -->
+                  <line id="svg-spine-line" x1="110" y1="42" x2="110" y2="210" class="svg-spine" />
+
+                  <!-- Labels -->
+                  <text x="65" y="56" class="svg-lbl">L. Kidney</text>
+                  <text x="155" y="56" class="svg-lbl">R. Kidney</text>
+                  <text x="110" y="56" class="svg-lbl">Colon</text>
+                  <text x="56" y="130" class="svg-lbl">Spleen</text>
+                  <text x="164" y="130" class="svg-lbl">Liver</text>
+                  <text x="110" y="130" class="svg-lbl">Stomach</text>
+                  <text x="72" y="200" class="svg-lbl">L. Lung</text>
+                  <text x="148" y="200" class="svg-lbl">R. Lung</text>
+                  <text x="110" y="217" class="svg-lbl">Heart</text>
+                </svg>
+
+                <div class="organ-chart-notes" id="t-zone-highlights">
+                  <p>
+                    Run a scan or upload a tongue photo to illuminate each organ zone according to
+                    classical Ayurvedic <em>Jihva Pariksha</em>.
+                  </p>
+                </div>
+              </div>
             </div>
           </section>
 
-          <section class="panel metrics-panel">
+          <!-- Right: Dosha Report + Feature Cards + Daily Practices + Veteran Rubric -->
+          <section class="panel glass-card">
             <div class="panel-header">
-              <h2>Ayurvedic Jihva Analysis</h2>
+              <h2>Ayurvedic Jihva Report</h2>
               <button id="btn-tongue-export" class="btn btn-ghost btn-sm" disabled>
                 Download JSON
               </button>
@@ -253,10 +387,9 @@
 
             <div id="tongue-empty-state" class="empty-state">
               <p>
-                Capture a tongue image via webcam or upload a photo to run on-device
-                <strong>Perception CV</strong> (body color, Ama coating %, fissures, moisture,
-                edge scalloping, and 5-zone organ mapping) + the
-                <strong>editable Ayurvedic Rubric</strong>.
+                Capture a tongue image via webcam or upload a photo to generate a full
+                <strong>9-Organ Ayurvedic Jihva Report</strong> with Dosha balance, GI-tract Ama
+                localization, midline spine fissure check, and Mahakashay Van grove guidance.
               </p>
             </div>
 
@@ -265,7 +398,7 @@
               <div class="dosha-banner">
                 <div class="dosha-top">
                   <div>
-                    <div class="metric-title">Dominant Tendency</div>
+                    <div class="metric-title">Dominant Dosha Tendency</div>
                     <div class="dosha-title" id="t-dominant">—</div>
                   </div>
                   <div class="ama-pill" id="t-ama">Ama: —</div>
@@ -289,16 +422,20 @@
                   </div>
                 </div>
 
-                <div class="grove-card" id="t-grove-card">
+                <!-- Special Ayurvedic Flags -->
+                <div class="flag-pills" id="t-flags"></div>
+
+                <div class="grove-card">
                   <div class="grove-kicker">Suggested Mahakashay Van Grove</div>
                   <strong id="t-grove-name">—</strong>
                   <p id="t-grove-rationale"></p>
+                  <ul class="practices-list" id="t-practices"></ul>
                 </div>
               </div>
 
-              <!-- Quantitative Perception Cards -->
+              <!-- 4 Perception Feature Cards -->
               <div class="metric-cards">
-                <article class="metric-card">
+                <article class="metric-card card-violet">
                   <div class="metric-title">Tongue Body Color</div>
                   <div class="color-row">
                     <span class="color-swatch" id="t-color-swatch"></span>
@@ -307,32 +444,32 @@
                   <div class="metric-sub" id="t-body-sub">—</div>
                 </article>
 
-                <article class="metric-card metric-card-accent">
-                  <div class="metric-title">Ama Coating</div>
+                <article class="metric-card card-gold">
+                  <div class="metric-title">Ama Coating &amp; GI Site</div>
                   <div class="metric-value-sm" id="t-coating">—</div>
                   <div class="metric-sub" id="t-coating-sub">—</div>
                 </article>
 
-                <article class="metric-card">
-                  <div class="metric-title">Fissures / Cracks</div>
+                <article class="metric-card card-cyan">
+                  <div class="metric-title">Fissures &amp; Spine Line</div>
                   <div class="metric-value-sm" id="t-cracks">—</div>
                   <div class="metric-sub" id="t-cracks-sub">—</div>
                 </article>
 
-                <article class="metric-card">
-                  <div class="metric-title">Moisture &amp; Margins</div>
+                <article class="metric-card card-emerald">
+                  <div class="metric-title">Moisture, Shape &amp; Margins</div>
                   <div class="metric-value-sm" id="t-moisture">—</div>
                   <div class="metric-sub" id="t-scallop-sub">—</div>
                 </article>
               </div>
 
-              <!-- 5-Zone Organ Map -->
+              <!-- 9-Zone Table -->
               <div class="zones-box">
-                <div class="zones-header">5-Zone Jihva Sthana (Organ Mapping)</div>
+                <div class="zones-header">9-Zone Organ Breakdown</div>
                 <div class="zones-grid" id="t-zones-grid"></div>
               </div>
 
-              <!-- Veteran-Editable Rubric Trace -->
+              <!-- Veteran Rubric + Raw JSON -->
               <div class="diagnostics-box">
                 <details open>
                   <summary>Triggered Ayurvedic Rules (Veteran-Editable Rubric)</summary>

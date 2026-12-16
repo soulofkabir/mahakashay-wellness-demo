@@ -9,6 +9,11 @@ import {
   type Metrics,
 } from "@elata-biosciences/rppg-web";
 import {
+  BvpAccumulator,
+  computeKubiosMetrics,
+  type KubiosHrvMetrics,
+} from "./hrvAnalytics";
+import {
   analyzeTongueImage,
   type OverlayMode,
   type TongueAnalysisResult,
@@ -44,6 +49,8 @@ const guideCaption = document.getElementById("guide-caption") as HTMLDivElement;
 const coachingBanner = document.getElementById("coaching-banner") as HTMLDivElement;
 const roiLabel = document.getElementById("roi-label") as HTMLSpanElement;
 const breathPhaseEl = document.getElementById("breath-phase") as HTMLSpanElement;
+const heartIcon = document.getElementById("heart-icon") as HTMLSpanElement;
+const auraBpm = document.getElementById("aura-bpm") as HTMLElement;
 
 const valBpm = document.getElementById("val-bpm") as HTMLSpanElement;
 const subBpm = document.getElementById("sub-bpm") as HTMLDivElement;
@@ -54,13 +61,33 @@ const subResp = document.getElementById("sub-resp") as HTMLDivElement;
 const valQuality = document.getElementById("val-quality") as HTMLSpanElement;
 const subQuality = document.getElementById("sub-quality") as HTMLDivElement;
 
+// Kubios Gauge & Table elements
+const valPns = document.getElementById("val-pns") as HTMLSpanElement;
+const barPns = document.getElementById("bar-pns") as HTMLDivElement;
+const valSns = document.getElementById("val-sns") as HTMLSpanElement;
+const barSns = document.getElementById("bar-sns") as HTMLDivElement;
+
+const kMeanRr = document.getElementById("k-mean-rr") as HTMLElement;
+const kSdnn = document.getElementById("k-sdnn") as HTMLElement;
+const kSd1 = document.getElementById("k-sd1") as HTMLElement;
+const kSd2 = document.getElementById("k-sd2") as HTMLElement;
+const kSi = document.getElementById("k-si") as HTMLElement;
+const kResp = document.getElementById("k-resp") as HTMLElement;
+const kLf = document.getElementById("k-lf") as HTMLElement;
+const kHf = document.getElementById("k-hf") as HTMLElement;
+const kLfNu = document.getElementById("k-lf-nu") as HTMLElement;
+const kHfNu = document.getElementById("k-hf-nu") as HTMLElement;
+const kLfHf = document.getElementById("k-lf-hf") as HTMLElement;
+
 const sampleStats = document.getElementById("sample-stats") as HTMLSpanElement;
+const beatStats = document.getElementById("beat-stats") as HTMLSpanElement;
 const waveformCanvas = document.getElementById("waveform-canvas") as HTMLCanvasElement;
 const waveformCtx = waveformCanvas.getContext("2d");
+const poincareCanvas = document.getElementById("poincare-canvas") as HTMLCanvasElement;
+const poincareCtx = poincareCanvas.getContext("2d");
 const diagPre = document.getElementById("diag-pre") as HTMLPreElement;
 
 const summaryBox = document.getElementById("summary-box") as HTMLDivElement;
-const summaryGrid = document.getElementById("summary-grid") as HTMLDivElement;
 const summaryNote = document.getElementById("summary-note") as HTMLParagraphElement;
 
 // ===================== TONGUE ELEMENTS =====================
@@ -72,9 +99,7 @@ const tongueStatusText = document.getElementById("tongue-status-text") as HTMLSp
 const tongueCountdown = document.getElementById("tongue-countdown") as HTMLDivElement;
 const tongueLightingBadge = document.getElementById("tongue-lighting-badge") as HTMLSpanElement;
 const overlayTabs = document.getElementById("overlay-tabs") as HTMLDivElement;
-const overlayButtons = Array.from(
-  document.querySelectorAll<HTMLButtonElement>(".overlay-btn")
-);
+const overlayButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".overlay-btn"));
 
 const btnTongueCam = document.getElementById("btn-tongue-cam") as HTMLButtonElement;
 const btnTongueCapture = document.getElementById("btn-tongue-capture") as HTMLButtonElement;
@@ -92,8 +117,12 @@ const barKapha = document.getElementById("bar-kapha") as HTMLDivElement;
 const pctVata = document.getElementById("pct-vata") as HTMLSpanElement;
 const pctPitta = document.getElementById("pct-pitta") as HTMLSpanElement;
 const pctKapha = document.getElementById("pct-kapha") as HTMLSpanElement;
+const tFlags = document.getElementById("t-flags") as HTMLDivElement;
 const tGroveName = document.getElementById("t-grove-name") as HTMLElement;
 const tGroveRationale = document.getElementById("t-grove-rationale") as HTMLParagraphElement;
+const tPractices = document.getElementById("t-practices") as HTMLUListElement;
+const tZoneHighlights = document.getElementById("t-zone-highlights") as HTMLDivElement;
+const svgSpineLine = document.getElementById("svg-spine-line");
 
 const tColorSwatch = document.getElementById("t-color-swatch") as HTMLSpanElement;
 const tBodyColor = document.getElementById("t-body-color") as HTMLSpanElement;
@@ -112,12 +141,9 @@ const tJsonPre = document.getElementById("t-json-pre") as HTMLPreElement;
 interface HrvSessionSummary {
   timestamp: string;
   durationSec: number;
-  avgBpm: number | null;
-  avgHrvRmssdMs: number | null;
-  avgRespirationBrpm: number | null;
   avgSignalQualityPct: number;
   faceTrackingMode: string;
-  validSamples: number;
+  kubiosMetrics: Omit<KubiosHrvMetrics, "rrIntervalsMs">;
 }
 
 let activeMode: ScannerMode = "hrv";
@@ -128,11 +154,10 @@ let hrvStream: MediaStream | null = null;
 let pollTimer: number | null = null;
 let scanStartMs = 0;
 let lastDiagnostics: RppgSessionDiagnostics | null = null;
+let lastKubios: KubiosHrvMetrics | null = null;
 let lastHrvSummary: HrvSessionSummary | null = null;
-let bpmSamples: number[] = [];
-let hrvSamples: number[] = [];
-let respSamples: number[] = [];
 let qualitySamples: number[] = [];
+const bvpAccum = new BvpAccumulator();
 
 // Prana pacer state
 let breathEnabled = false;
@@ -163,14 +188,7 @@ function updateCombinedExportVisibility(): void {
 
 function formatClock(sec: number): string {
   const clamped = Math.max(0, Math.min(SCAN_DURATION_SEC, Math.floor(sec)));
-  const m = String(Math.floor(clamped / 60)).padStart(2, "0");
-  const s = String(clamped % 60).padStart(2, "0");
-  return `${m}:${s}`;
-}
-
-function mean(arr: number[]): number | null {
-  if (!arr.length) return null;
-  return arr.reduce((a, b) => a + b, 0) / arr.length;
+  return `${String(Math.floor(clamped / 60)).padStart(2, "0")}:${String(clamped % 60).padStart(2, "0")}`;
 }
 
 function setHrvStatus(mode: "idle" | "warmup" | "live" | "error", text: string): void {
@@ -183,31 +201,41 @@ function setTongueStatus(mode: "idle" | "warmup" | "live" | "error", text: strin
   tongueStatusText.textContent = text;
 }
 
-// ===================== MODE SWITCHING (STRICT MUTUAL EXCLUSION) =====================
+function setCenteredGauge(el: HTMLDivElement, value: number | null): void {
+  if (value == null || !Number.isFinite(value)) {
+    el.style.left = "50%";
+    el.style.width = "0%";
+    return;
+  }
+  const clamped = Math.max(-3, Math.min(3, value));
+  const pct = (Math.abs(clamped) / 3) * 50;
+  if (clamped >= 0) {
+    el.style.left = "50%";
+    el.style.width = `${pct}%`;
+  } else {
+    el.style.left = `${50 - pct}%`;
+    el.style.width = `${pct}%`;
+  }
+}
+
+// ===================== MODE SWITCHING =====================
 async function switchMode(nextMode: ScannerMode): Promise<void> {
   if (activeMode === nextMode) return;
-
-  // Always release whichever camera/scanner is currently running
-  if (activeMode === "hrv") {
-    await stopHrvScan(false);
-  } else {
-    stopTongueCamera();
-  }
+  if (activeMode === "hrv") await stopHrvScan(false);
+  else stopTongueCamera();
 
   activeMode = nextMode;
   const isHrv = nextMode === "hrv";
-
   tabHrv.classList.toggle("active", isHrv);
   tabHrv.setAttribute("aria-selected", String(isHrv));
   tabTongue.classList.toggle("active", !isHrv);
   tabTongue.setAttribute("aria-selected", String(!isHrv));
-
   viewHrv.hidden = !isHrv;
   viewTongue.hidden = isHrv;
   backendBadge.textContent = "Camera: Idle";
 }
 
-// ===================== FACIAL HRV SCANNER =====================
+// ===================== HRV RENDERING =====================
 function getCoachingTip(diag: RppgSessionDiagnostics | null, m: Metrics | null): string | null {
   const issues = new Set([...(diag?.issues ?? []), ...(m?.reason_codes ?? [])]);
   if (issues.has("backend_unavailable")) {
@@ -217,13 +245,13 @@ function getCoachingTip(diag: RppgSessionDiagnostics | null, m: Metrics | null):
     return "Hold still — subtle head movement disrupts HRV peak timing.";
   }
   if (issues.has("high_clipping")) {
-    return "Lighting is too bright on your face — reduce direct glare or step slightly back.";
+    return "Lighting is too bright on your face — reduce direct glare.";
   }
   if (issues.has("low_skin_ratio")) {
-    return "Move closer and face a soft, even light source so your forehead and cheeks are visible.";
+    return "Move closer and face even front light so forehead and cheeks are visible.";
   }
   if (issues.has("insufficient_window")) {
-    return "Calibrating pulse window (~10s)… breathe naturally and stay steady.";
+    return "Calibrating pulse window (~10s)… breathe calmly and stay steady.";
   }
   return null;
 }
@@ -234,7 +262,7 @@ function drawWaveform(points: Array<{ intensity?: number; value?: number }>): vo
   const h = waveformCanvas.height;
   waveformCtx.clearRect(0, 0, w, h);
 
-  waveformCtx.strokeStyle = "rgba(217, 185, 120, 0.14)";
+  waveformCtx.strokeStyle = "rgba(255, 255, 255, 0.1)";
   waveformCtx.lineWidth = 1;
   waveformCtx.beginPath();
   waveformCtx.moveTo(0, h / 2);
@@ -247,62 +275,105 @@ function drawWaveform(points: Array<{ intensity?: number; value?: number }>): vo
   const maxVal = Math.max(...vals);
   const span = maxVal - minVal || 1;
 
-  waveformCtx.strokeStyle = "#4fd1a5";
-  waveformCtx.lineWidth = 2;
+  const grad = waveformCtx.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, "#38bdf8");
+  grad.addColorStop(0.5, "#34d399");
+  grad.addColorStop(1, "#bef264");
+
+  waveformCtx.strokeStyle = grad;
+  waveformCtx.lineWidth = 2.2;
   waveformCtx.beginPath();
   vals.forEach((v, idx) => {
     const x = (idx / (vals.length - 1)) * w;
     const norm = (v - minVal) / span;
-    const y = h - 14 - norm * (h - 28);
+    const y = h - 12 - norm * (h - 24);
     if (idx === 0) waveformCtx.moveTo(x, y);
     else waveformCtx.lineTo(x, y);
   });
   waveformCtx.stroke();
 }
 
-function renderHrvSummary(elapsedSec: number): void {
-  const avgBpm = mean(bpmSamples);
-  const avgHrv = mean(hrvSamples);
-  const avgResp = mean(respSamples);
-  const avgQual = Math.round((mean(qualitySamples) ?? 0) * 100);
+function drawPoincare(rr: number[]): void {
+  if (!poincareCtx) return;
+  const w = poincareCanvas.width;
+  const h = poincareCanvas.height;
+  poincareCtx.clearRect(0, 0, w, h);
 
+  // Diagonal identity line
+  poincareCtx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  poincareCtx.lineWidth = 1;
+  poincareCtx.beginPath();
+  poincareCtx.moveTo(10, h - 10);
+  poincareCtx.lineTo(w - 10, 10);
+  poincareCtx.stroke();
+
+  if (rr.length < 3) return;
+  const minR = Math.min(...rr) - 40;
+  const maxR = Math.max(...rr) + 40;
+  const span = Math.max(100, maxR - minR);
+
+  poincareCtx.fillStyle = "rgba(192, 132, 252, 0.85)";
+  for (let i = 0; i < rr.length - 1; i++) {
+    const x = 10 + ((rr[i] - minR) / span) * (w - 20);
+    const y = h - 10 - ((rr[i + 1] - minR) / span) * (h - 20);
+    poincareCtx.beginPath();
+    poincareCtx.arc(x, y, 2.5, 0, Math.PI * 2);
+    poincareCtx.fill();
+  }
+}
+
+function renderKubiosPanel(k: KubiosHrvMetrics): void {
+  beatStats.textContent = `${k.beatCount} beats`;
+
+  valPns.textContent = k.pnsIndex != null ? (k.pnsIndex > 0 ? `+${k.pnsIndex}` : `${k.pnsIndex}`) : "—";
+  setCenteredGauge(barPns, k.pnsIndex);
+
+  valSns.textContent = k.snsIndex != null ? (k.snsIndex > 0 ? `+${k.snsIndex}` : `${k.snsIndex}`) : "—";
+  setCenteredGauge(barSns, k.snsIndex);
+
+  kMeanRr.textContent = k.meanRrMs != null ? `${k.meanRrMs} ms` : "-- ms";
+  kSdnn.textContent = k.sdnnMs != null ? `${k.sdnnMs} ms` : "-- ms";
+  kSd1.textContent = k.sd1Ms != null ? `${k.sd1Ms} ms` : "-- ms";
+  kSd2.textContent = k.sd2Ms != null ? `${k.sd2Ms} ms` : "-- ms";
+  kSi.textContent = k.stressIndex != null ? `${k.stressIndex}` : "--";
+  kResp.textContent = k.respiratoryRateBrpm != null ? `${k.respiratoryRateBrpm} /min` : "-- /min";
+  kLf.textContent = k.lfPowerMs2 != null ? `${k.lfPowerMs2} ms²` : "-- ms²";
+  kHf.textContent = k.hfPowerMs2 != null ? `${k.hfPowerMs2} ms²` : "-- ms²";
+  kLfNu.textContent = k.lfNuPct != null ? `${k.lfNuPct} %` : "-- %";
+  kHfNu.textContent = k.hfNuPct != null ? `${k.hfNuPct} %` : "-- %";
+  kLfHf.textContent = k.lfHfRatio != null ? `${k.lfHfRatio}` : "--";
+
+  drawPoincare(k.rrIntervalsMs);
+}
+
+function renderHrvSummary(elapsedSec: number): void {
+  const avgQual =
+    qualitySamples.length > 0
+      ? Math.round((qualitySamples.reduce((a, b) => a + b, 0) / qualitySamples.length) * 100)
+      : 0;
+
+  if (!lastKubios) return;
+  const { rrIntervalsMs: _ignored, ...kubiosClean } = lastKubios;
   lastHrvSummary = {
     timestamp: new Date().toISOString(),
     durationSec: Math.round(elapsedSec),
-    avgBpm: avgBpm ? Number(avgBpm.toFixed(1)) : null,
-    avgHrvRmssdMs: avgHrv ? Number(avgHrv.toFixed(1)) : null,
-    avgRespirationBrpm: avgResp ? Number(avgResp.toFixed(1)) : null,
     avgSignalQualityPct: avgQual,
     faceTrackingMode: lastDiagnostics?.faceTrackingMode ?? "unknown",
-    validSamples: bpmSamples.length,
+    kubiosMetrics: kubiosClean,
   };
 
-  summaryGrid.innerHTML = `
-    <div class="summary-cell">
-      Avg Heart Rate
-      <strong>${lastHrvSummary.avgBpm !== null ? `${lastHrvSummary.avgBpm} BPM` : "—"}</strong>
-    </div>
-    <div class="summary-cell">
-      Avg HRV (RMSSD)
-      <strong>${lastHrvSummary.avgHrvRmssdMs !== null ? `${lastHrvSummary.avgHrvRmssdMs} ms` : "—"}</strong>
-    </div>
-    <div class="summary-cell">
-      Respiration
-      <strong>${lastHrvSummary.avgRespirationBrpm !== null ? `${lastHrvSummary.avgRespirationBrpm} BrPM` : "—"}</strong>
-    </div>
-  `;
-
-  if (lastHrvSummary.avgHrvRmssdMs !== null) {
-    const tone =
-      lastHrvSummary.avgHrvRmssdMs >= 50
-        ? "Higher RMSSD reflects calm parasympathetic readiness — well suited for restorative forest contemplation."
-        : lastHrvSummary.avgHrvRmssdMs >= 25
-          ? "Moderate RMSSD — try a 2-minute Prana breathing session in the Jivaniya or Medhya grove."
-          : "Lower RMSSD reading (or noisy capture) — repeat in steady front light while sitting still for 60 seconds.";
-    summaryNote.textContent = `${tone} (Avg signal quality: ${avgQual}%.)`;
+  const pns = kubiosClean.pnsIndex;
+  const rmssd = kubiosClean.rmssdMs;
+  if (pns != null && rmssd != null) {
+    const state =
+      pns >= 0.4
+        ? "Strong parasympathetic tone (restorative, calm state) — ideal readiness."
+        : pns >= -0.6
+          ? "Balanced autonomic state — a 2-minute Prana breathing session in Mahakashay Van can lift coherence further."
+          : "Elevated sympathetic load (or capture movement) — try slow 5s/5s breathing and rescan in steady front light.";
+    summaryNote.textContent = `${state} (RMSSD: ${rmssd} ms · PNS: ${pns > 0 ? `+${pns}` : pns} · Quality: ${avgQual}%.)`;
   } else {
-    summaryNote.textContent =
-      "Not enough steady beats were captured for an RMSSD summary. Try a full 60-second scan with bright, even front lighting.";
+    summaryNote.textContent = `Scan saved (${kubiosClean.beatCount} clean beats, quality ${avgQual}%). For full LF/HF spectral metrics, complete a steady 60-second scan.`;
   }
 
   summaryBox.hidden = false;
@@ -321,15 +392,13 @@ async function stopHrvScan(showSummary = true): Promise<void> {
     try {
       await session.dispose();
     } catch {
-      // ignore cleanup errors
+      // ignore
     }
     session = null;
   }
 
   if (hrvStream) {
-    for (const track of hrvStream.getTracks()) {
-      track.stop();
-    }
+    for (const track of hrvStream.getTracks()) track.stop();
     hrvStream = null;
   }
   videoEl.srcObject = null;
@@ -338,33 +407,32 @@ async function stopHrvScan(showSummary = true): Promise<void> {
   btnStop.disabled = true;
   toggleFaceMesh.disabled = false;
   faceOval.classList.remove("good");
+  heartIcon.classList.remove("beating");
   coachingBanner.hidden = true;
   backendBadge.textContent = "Camera: Idle";
   setHrvStatus("idle", showSummary && elapsedSec >= 12 ? "Scan complete" : "Ready to scan");
 
-  if (showSummary && elapsedSec >= 12) {
-    renderHrvSummary(elapsedSec);
-  }
+  if (showSummary && elapsedSec >= 12) renderHrvSummary(elapsedSec);
 }
 
 async function startHrvScan(): Promise<void> {
   stopTongueCamera();
   await stopHrvScan(false);
 
-  bpmSamples = [];
-  hrvSamples = [];
-  respSamples = [];
   qualitySamples = [];
   lastDiagnostics = null;
+  lastKubios = null;
+  bvpAccum.reset();
   summaryBox.hidden = true;
 
   valBpm.textContent = "--";
+  auraBpm.textContent = "--";
   valHrv.textContent = "--";
   valResp.textContent = "--";
   valQuality.textContent = "--";
-  subBpm.textContent = "Warmup takes ~10 seconds";
+  subBpm.textContent = "Warmup takes ~10s";
   subHrv.textContent = "Stabilizes after 20–30s";
-  subResp.textContent = "Estimated from pulse modulation";
+  subResp.textContent = "Pulse-derived breathing";
   subQuality.textContent = "Confidence: --%";
   progressFill.style.width = "0%";
   scanTimerEl.textContent = "00:00 / 01:00";
@@ -376,12 +444,7 @@ async function startHrvScan(): Promise<void> {
 
   try {
     hrvStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: "user",
-        width: { ideal: 640 },
-        height: { ideal: 480 },
-        frameRate: { ideal: 30 },
-      },
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
       audio: false,
     });
     videoEl.srcObject = hrvStream;
@@ -413,8 +476,7 @@ async function startHrvScan(): Promise<void> {
 
     if (session.backendMode === "unavailable") {
       setHrvStatus("error", "WASM backend unavailable");
-      coachingBanner.textContent =
-        "The rPPG WASM runtime failed to load. Check the browser console for details.";
+      coachingBanner.textContent = "The rPPG WASM runtime failed to load.";
       coachingBanner.hidden = false;
       return;
     }
@@ -433,32 +495,47 @@ async function startHrvScan(): Promise<void> {
       lastDiagnostics = diag;
 
       roiLabel.textContent = `Tracking: ${diag.faceTrackingMode} (${diag.processorMethod ?? "rPPG"})`;
-      sampleStats.textContent = `${diag.totalSamplesReceived} frames · ${Math.round(diag.windowDurationMs / 1000)}s window`;
+      sampleStats.textContent = `${diag.totalSamplesReceived} frames`;
 
       const qualPct = Math.round((metrics.signal_quality ?? 0) * 100);
       const confPct = Math.round((metrics.confidence ?? 0) * 100);
       valQuality.textContent = String(qualPct);
       subQuality.textContent = `Confidence: ${confPct}%${metrics.snr != null ? ` · SNR ${metrics.snr.toFixed(1)}` : ""}`;
       qualitySamples.push(metrics.signal_quality ?? 0);
-
       faceOval.classList.toggle("good", qualPct >= 45 && confPct >= 40);
 
+      try {
+        const trace = session.getTraceSnapshot(240);
+        const pts = trace.points ?? [];
+        drawWaveform(pts);
+        bvpAccum.ingest(pts);
+      } catch {
+        // early warmup frames
+      }
+
+      const kubios = computeKubiosMetrics(
+        bvpAccum.getPoints(),
+        metrics.bpm,
+        metrics.hrv_rmssd,
+        metrics.respiration_rate
+      );
+      lastKubios = kubios;
+      renderKubiosPanel(kubios);
+
       if (metrics.bpm != null && metrics.confidence >= 0.35) {
-        valBpm.textContent = metrics.bpm.toFixed(0);
-        subBpm.textContent =
-          metrics.confidence >= 0.6 ? "Steady pulse lock" : "Refining pulse estimate…";
-        bpmSamples.push(metrics.bpm);
+        const bpmStr = metrics.bpm.toFixed(0);
+        valBpm.textContent = bpmStr;
+        auraBpm.textContent = bpmStr;
+        heartIcon.classList.add("beating");
+        subBpm.textContent = metrics.confidence >= 0.6 ? "Steady pulse lock" : "Refining pulse…";
         setHrvStatus("live", "Live HRV scan");
       } else {
         setHrvStatus("warmup", elapsedSec < 12 ? "Calibrating (~10s)…" : "Acquiring clean signal…");
       }
 
-      if (metrics.hrv_rmssd != null && Number.isFinite(metrics.hrv_rmssd)) {
-        valHrv.textContent = metrics.hrv_rmssd.toFixed(0);
-        subHrv.textContent = "Live RMSSD from pulse intervals";
-        hrvSamples.push(metrics.hrv_rmssd);
-      } else if (elapsedSec >= 15) {
-        subHrv.textContent = "Gathering inter-beat intervals…";
+      if (kubios.rmssdMs != null) {
+        valHrv.textContent = kubios.rmssdMs.toFixed(0);
+        subHrv.textContent = `SDNN ${kubios.sdnnMs ?? "--"} ms · ${kubios.beatCount} beats`;
       }
 
       if (metrics.respiration_rate != null && Number.isFinite(metrics.respiration_rate)) {
@@ -466,8 +543,7 @@ async function startHrvScan(): Promise<void> {
         subResp.textContent =
           metrics.respiration_confidence != null
             ? `Confidence: ${Math.round(metrics.respiration_confidence * 100)}%`
-            : "Pulse-derived breathing rate";
-        respSamples.push(metrics.respiration_rate);
+            : "Pulse-derived breathing";
       }
 
       const tip = getCoachingTip(diag, metrics);
@@ -478,32 +554,27 @@ async function startHrvScan(): Promise<void> {
         coachingBanner.hidden = true;
       }
 
-      try {
-        const trace = session.getTraceSnapshot(240);
-        drawWaveform(trace.points ?? []);
-      } catch {
-        // trace may not be ready in first frames
-      }
-
       diagPre.textContent = JSON.stringify(
         {
           state: diag.state.status,
           backendMode: diag.backendMode,
           faceTrackingMode: diag.faceTrackingMode,
           issues: diag.issues,
-          bpm: metrics.bpm ?? null,
-          hrv_rmssd: metrics.hrv_rmssd ?? null,
-          respiration_rate: metrics.respiration_rate ?? null,
-          confidence: Number((metrics.confidence ?? 0).toFixed(2)),
-          signal_quality: Number((metrics.signal_quality ?? 0).toFixed(2)),
+          kubiosPreview: {
+            beats: kubios.beatCount,
+            meanRrMs: kubios.meanRrMs,
+            rmssdMs: kubios.rmssdMs,
+            sdnnMs: kubios.sdnnMs,
+            pnsIndex: kubios.pnsIndex,
+            snsIndex: kubios.snsIndex,
+            lfHfRatio: kubios.lfHfRatio,
+          },
         },
         null,
         2
       );
 
-      if (elapsedSec >= SCAN_DURATION_SEC) {
-        void stopHrvScan(true);
-      }
+      if (elapsedSec >= SCAN_DURATION_SEC) void stopHrvScan(true);
     }, 350);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -529,11 +600,10 @@ function toggleBreathPacer(): void {
   btnBreath.textContent = "Disable Pacer";
   breathTimer = window.setInterval(() => {
     const cycleSec = ((performance.now() - breathStartMs) / 1000) % 10;
-    if (cycleSec < 5) {
-      breathPhaseEl.textContent = `Inhale slowly… (${Math.ceil(5 - cycleSec)}s)`;
-    } else {
-      breathPhaseEl.textContent = `Exhale gently… (${Math.ceil(10 - cycleSec)}s)`;
-    }
+    breathPhaseEl.textContent =
+      cycleSec < 5
+        ? `Inhale deeply… (${Math.ceil(5 - cycleSec)}s)`
+        : `Exhale softly… (${Math.ceil(10 - cycleSec)}s)`;
   }, 200);
 }
 
@@ -546,9 +616,7 @@ function stopTongueCamera(): void {
   tongueCountdown.hidden = true;
 
   if (tongueStream) {
-    for (const track of tongueStream.getTracks()) {
-      track.stop();
-    }
+    for (const track of tongueStream.getTracks()) track.stop();
     tongueStream = null;
   }
   tongueVideo.srcObject = null;
@@ -568,8 +636,6 @@ async function toggleTongueCamera(): Promise<void> {
     stopTongueCamera();
     return;
   }
-
-  // Ensure HRV camera is fully stopped before opening tongue camera
   await stopHrvScan(false);
 
   tongueCanvas.hidden = true;
@@ -580,11 +646,7 @@ async function toggleTongueCamera(): Promise<void> {
 
   try {
     tongueStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: "user",
-        width: { ideal: 960 },
-        height: { ideal: 720 },
-      },
+      video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } },
       audio: false,
     });
     tongueVideo.srcObject = tongueStream;
@@ -609,7 +671,6 @@ function drawTongueOverlay(mode: OverlayMode): void {
   const ctx = tongueCanvas.getContext("2d");
   if (!ctx) return;
   ctx.putImageData(lastTongueAnalysis.overlays[mode], 0, 0);
-
   for (const btn of overlayButtons) {
     btn.classList.toggle("active", btn.dataset.overlay === mode);
   }
@@ -625,7 +686,6 @@ function runTonguePipelineFromCanvas(
   lastTongueAnalysis = analysis;
   lastTongueReport = report;
 
-  // Show analyzed canvas & overlay controls
   tongueVideo.hidden = true;
   tongueGuide.hidden = true;
   tongueCanvas.hidden = false;
@@ -634,9 +694,8 @@ function runTonguePipelineFromCanvas(
 
   const f = analysis.features;
   tongueLightingBadge.textContent = `Lighting: ${f.lightingQuality} (L=${f.meanLuminance})`;
-  setTongueStatus("live", `Analyzed (${source}) — switch overlays below`);
+  setTongueStatus("live", `Analyzed (${source}) — switch visual overlays below`);
 
-  // Render Ayurvedic Report
   tongueEmptyState.hidden = true;
   tongueReportContainer.hidden = false;
   btnTongueExport.disabled = false;
@@ -651,29 +710,56 @@ function runTonguePipelineFromCanvas(
   pctPitta.textContent = `${report.doshaScores.pitta}%`;
   pctKapha.textContent = `${report.doshaScores.kapha}%`;
 
+  // Special flags
+  const flags: string[] = [];
+  if (f.redTipFlag) flags.push(`<span class="flag-chip">Red Tip · Heart / Sadhaka Pitta</span>`);
+  if (f.cracks.midlineSpineCrack)
+    flags.push(`<span class="flag-chip">Midline Spine Fissure · Vata Tension</span>`);
+  flags.push(`<span class="flag-chip info">GI Ama: ${f.coating.giLocation}</span>`);
+  flags.push(`<span class="flag-chip info">${f.shape.label}</span>`);
+  tFlags.innerHTML = flags.join("");
+
   tGroveName.textContent = `${report.recommendedGrove.sanskrit} — ${report.recommendedGrove.english}`;
   tGroveRationale.textContent = report.recommendedGrove.rationale;
+  tPractices.innerHTML = report.dailyPractices.map((p) => `<li>${p}</li>`).join("");
 
+  // Color, Coating, Cracks, Moisture cards
   tColorSwatch.style.background = f.bodyColor.hex;
   tBodyColor.textContent = f.bodyColor.label;
   tBodySub.textContent = `${f.bodyColor.hex} · Redness ${f.bodyColor.rednessIndex}/100`;
 
   tCoating.textContent = `${f.coating.coveragePct}% (${f.coating.thickness})`;
-  tCoatingSub.textContent = `Tint: ${f.coating.tint}`;
+  tCoatingSub.textContent = `Tint: ${f.coating.tint} · ${f.coating.giLocation}`;
 
   tCracks.textContent = `${f.cracks.score} / 10`;
-  tCracksSub.textContent = `${f.cracks.severity} (${f.cracks.crackPixelPct}% valley area)`;
+  tCracksSub.textContent = `${f.cracks.severity}${f.cracks.midlineSpineCrack ? " · Midline fissure" : ""}`;
 
   tMoisture.textContent = f.moisture.label;
   tScallopSub.textContent = `Margins: ${f.edgeScalloping.label} (${f.edgeScalloping.score}/10)`;
 
+  // Update interactive SVG 9-Zone Organ Map
+  for (const z of f.zones) {
+    const svgEl = document.getElementById(`svg-z-${z.id}`);
+    if (svgEl) {
+      svgEl.classList.remove("status-coated", "status-heat");
+      if (z.status === "coated") svgEl.classList.add("status-coated");
+      else if (z.status === "heat") svgEl.classList.add("status-heat");
+    }
+  }
+  if (svgSpineLine) {
+    svgSpineLine.classList.toggle("active", f.cracks.midlineSpineCrack);
+  }
+
+  tZoneHighlights.innerHTML = `<ul>${report.zoneHighlights.map((h) => `<li>${h}</li>`).join("")}</ul>`;
+
+  // 9-zone cards
   tZonesGrid.innerHTML = f.zones
     .map(
       (z) => `
-      <div class="zone-card">
-        <strong>${z.label} (${z.sanskrit})</strong>
-        <div class="zone-organs">${z.organs}</div>
-        <div>Coating: <span class="mono">${z.coatingPct}%</span> · Red: <span class="mono">${z.rednessScore}</span></div>
+      <div class="zone-card ${z.status !== "balanced" ? `status-${z.status}` : ""}">
+        <strong>${z.label}</strong>
+        <div class="zone-organs">${z.sanskrit}</div>
+        <div>Coat: <span class="mono">${z.coatingPct}%</span> · Red: <span class="mono">${z.rednessScore}</span></div>
       </div>
     `
     )
@@ -698,7 +784,6 @@ function captureTongueFrameNow(): void {
   const ctx = snap.getContext("2d");
   if (!ctx) return;
 
-  // Mirror to match preview
   ctx.translate(snap.width, 0);
   ctx.scale(-1, 1);
   ctx.drawImage(tongueVideo, 0, 0, snap.width, snap.height);
@@ -710,7 +795,6 @@ function captureTongueFrameNow(): void {
 function captureTongueWithCountdown(): void {
   if (!tongueStream) return;
   if (countdownTimer !== null) window.clearInterval(countdownTimer);
-
   let remaining = 3;
   tongueCountdown.textContent = String(remaining);
   tongueCountdown.hidden = false;
