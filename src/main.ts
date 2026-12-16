@@ -22,25 +22,6 @@ import { evaluateAyurvedicRubric, type AyurvedicReport } from "./ayurvedaRubric"
 
 const SCAN_DURATION_SEC = 60;
 type ScannerMode = "hrv" | "tongue";
-type ThemeName = "dusk" | "sunset" | "sage";
-
-// ===================== THEME SWITCHER =====================
-const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-theme-pick]"));
-function applyTheme(theme: ThemeName): void {
-  document.documentElement.setAttribute("data-theme", theme);
-  localStorage.setItem("mv_wellness_theme", theme);
-  for (const btn of themeButtons) {
-    btn.classList.toggle("active", btn.dataset.themePick === theme);
-  }
-}
-const savedTheme = localStorage.getItem("mv_wellness_theme") as ThemeName | null;
-applyTheme(savedTheme === "sunset" || savedTheme === "sage" ? savedTheme : "dusk");
-for (const btn of themeButtons) {
-  btn.addEventListener("click", () => {
-    const t = btn.dataset.themePick as ThemeName | undefined;
-    if (t) applyTheme(t);
-  });
-}
 
 // ===================== SHARED / TAB ELEMENTS =====================
 const tabHrv = document.getElementById("tab-hrv") as HTMLButtonElement;
@@ -281,7 +262,7 @@ function drawWaveform(points: Array<{ intensity?: number; value?: number }>): vo
   const h = waveformCanvas.height;
   waveformCtx.clearRect(0, 0, w, h);
 
-  waveformCtx.strokeStyle = "rgba(255, 255, 255, 0.1)";
+  waveformCtx.strokeStyle = "rgba(46, 77, 61, 0.16)";
   waveformCtx.lineWidth = 1;
   waveformCtx.beginPath();
   waveformCtx.moveTo(0, h / 2);
@@ -295,9 +276,9 @@ function drawWaveform(points: Array<{ intensity?: number; value?: number }>): vo
   const span = maxVal - minVal || 1;
 
   const grad = waveformCtx.createLinearGradient(0, 0, w, 0);
-  grad.addColorStop(0, "#38bdf8");
-  grad.addColorStop(0.5, "#34d399");
-  grad.addColorStop(1, "#bef264");
+  grad.addColorStop(0, "#2e4d3d");
+  grad.addColorStop(0.55, "#527f5b");
+  grad.addColorStop(1, "#78a982");
 
   waveformCtx.strokeStyle = grad;
   waveformCtx.lineWidth = 2.2;
@@ -319,7 +300,7 @@ function drawPoincare(rr: number[]): void {
   poincareCtx.clearRect(0, 0, w, h);
 
   // Diagonal identity line
-  poincareCtx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  poincareCtx.strokeStyle = "rgba(46, 77, 61, 0.18)";
   poincareCtx.lineWidth = 1;
   poincareCtx.beginPath();
   poincareCtx.moveTo(10, h - 10);
@@ -331,7 +312,7 @@ function drawPoincare(rr: number[]): void {
   const maxR = Math.max(...rr) + 40;
   const span = Math.max(100, maxR - minR);
 
-  poincareCtx.fillStyle = "rgba(192, 132, 252, 0.85)";
+  poincareCtx.fillStyle = "rgba(46, 77, 61, 0.85)";
   for (let i = 0; i < rr.length - 1; i++) {
     const x = 10 + ((rr[i] - minR) / span) * (w - 20);
     const y = h - 10 - ((rr[i + 1] - minR) / span) * (h - 20);

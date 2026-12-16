@@ -1,99 +1,5 @@
-/* ===================== THEME PALETTES (from Handpicked UI Palettes) ===================== */
-/* 1. DUSK (Default): #1A1B2E, #42426F, #9E5E8A, #F08A8A, #FFD6C9 */
-:root,
-[data-theme="dusk"] {
-  --bg-grad: linear-gradient(140deg, #1a1b2e 0%, #242444 48%, #342542 100%);
-  --orb-1: #6d5ba6;
-  --orb-2: #f08a8a;
-  --orb-3: #ffd6c9;
-  --orb-4: #42426f;
-  --orb-opacity: 0.36;
-
-  --glass-bg: rgba(31, 31, 56, 0.72);
-  --glass-border: rgba(255, 214, 201, 0.16);
-  --surface-sub: rgba(22, 22, 42, 0.65);
-  --surface-row: rgba(255, 255, 255, 0.045);
-  --shadow: 0 20px 50px rgba(8, 8, 20, 0.45);
-
-  --text: #fff7f4;
-  --text-strong: #ffffff;
-  --muted: #c2bdd6;
-  --heading-grad: linear-gradient(90deg, #fff7f4 0%, #ffd6c9 55%, #f08a8a 100%);
-
-  --accent-1: #f08a8a;
-  --accent-2: #b975a8;
-  --accent-soft: #ffd6c9;
-  --cta-grad: linear-gradient(135deg, #f08a8a 0%, #e06c88 100%);
-  --cta-text: #1a1b2e;
-  --cta-shadow: 0 6px 20px rgba(240, 138, 138, 0.32);
-
-  --gold-grad: linear-gradient(135deg, #ffd6c9 0%, #f9a88c 100%);
-  --gold-text: #1a1b2e;
-
-  --card-a-bg: linear-gradient(150deg, rgba(185, 117, 168, 0.24), rgba(26, 27, 46, 0.72));
-  --card-a-bd: rgba(185, 117, 168, 0.38);
-  --card-b-bg: linear-gradient(150deg, rgba(240, 138, 138, 0.22), rgba(26, 27, 46, 0.72));
-  --card-b-bd: rgba(240, 138, 138, 0.38);
-  --card-c-bg: linear-gradient(150deg, rgba(109, 91, 166, 0.28), rgba(26, 27, 46, 0.72));
-  --card-c-bd: rgba(140, 122, 204, 0.4);
-  --card-d-bg: linear-gradient(150deg, rgba(255, 214, 201, 0.18), rgba(26, 27, 46, 0.72));
-  --card-d-bd: rgba(255, 214, 201, 0.32);
-
-  --pns-color: #7dd3fc;
-  --sns-color: #f9a88c;
-  --code-bg: rgba(14, 15, 28, 0.82);
-  --code-text: #ffd6c9;
-  --svg-lbl: #ffffff;
-}
-
-/* 2. SUNSET (Warm Light Editorial): #E94F37, #F9844A, #F9C74F, #FDD9B5, #FFF2E7 */
-[data-theme="sunset"] {
-  --bg-grad: linear-gradient(145deg, #fff2e7 0%, #ffe6d2 50%, #fdf0df 100%);
-  --orb-1: #f9844a;
-  --orb-2: #f9c74f;
-  --orb-3: #fdd9b5;
-  --orb-4: #e94f37;
-  --orb-opacity: 0.22;
-
-  --glass-bg: rgba(255, 255, 255, 0.84);
-  --glass-border: rgba(233, 79, 55, 0.16);
-  --surface-sub: rgba(255, 245, 236, 0.92);
-  --surface-row: rgba(233, 79, 55, 0.05);
-  --shadow: 0 14px 36px rgba(140, 58, 28, 0.1);
-
-  --text: #2d1b16;
-  --text-strong: #1c0f0c;
-  --muted: #6e4e44;
-  --heading-grad: linear-gradient(90deg, #2d1b16 0%, #e94f37 65%, #f9844a 100%);
-
-  --accent-1: #e94f37;
-  --accent-2: #f9844a;
-  --accent-soft: #b84a1c;
-  --cta-grad: linear-gradient(135deg, #e94f37 0%, #f9844a 100%);
-  --cta-text: #ffffff;
-  --cta-shadow: 0 6px 18px rgba(233, 79, 55, 0.28);
-
-  --gold-grad: linear-gradient(135deg, #f9c74f 0%, #f9844a 100%);
-  --gold-text: #2b160a;
-
-  --card-a-bg: linear-gradient(150deg, rgba(233, 79, 55, 0.1), rgba(255, 255, 255, 0.95));
-  --card-a-bd: rgba(233, 79, 55, 0.25);
-  --card-b-bg: linear-gradient(150deg, rgba(249, 132, 74, 0.12), rgba(255, 255, 255, 0.95));
-  --card-b-bd: rgba(249, 132, 74, 0.3);
-  --card-c-bg: linear-gradient(150deg, rgba(249, 199, 79, 0.18), rgba(255, 255, 255, 0.95));
-  --card-c-bd: rgba(249, 199, 79, 0.4);
-  --card-d-bg: linear-gradient(150deg, rgba(253, 217, 181, 0.35), rgba(255, 255, 255, 0.95));
-  --card-d-bd: rgba(249, 132, 74, 0.25);
-
-  --pns-color: #0284c7;
-  --sns-color: #e94f37;
-  --code-bg: #2c1c17;
-  --code-text: #fdd9b5;
-  --svg-lbl: #2d1b16;
-}
-
-/* 3. SAGE (Airy Natural Light): #2E4D3D, #527F5B, #A3C9A8, #DCEAD9, #F7F7F2 */
-[data-theme="sage"] {
+/* ===================== SAGE PALETTE: #2E4D3D, #527F5B, #A3C9A8, #DCEAD9, #F7F7F2 ===================== */
+:root {
   --bg-grad: linear-gradient(145deg, #f7f7f2 0%, #edf3ea 55%, #e4eee1 100%);
   --orb-1: #a3c9a8;
   --orb-2: #dcead9;
@@ -318,47 +224,6 @@ body {
   flex-wrap: wrap;
 }
 
-/* Live Palette Switcher */
-.theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  background: var(--surface-sub);
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  padding: 3px;
-  gap: 2px;
-}
-
-.theme-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 5px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.theme-btn:hover {
-  color: var(--text-strong);
-}
-
-.theme-btn.active {
-  background: var(--cta-grad);
-  color: var(--cta-text);
-}
-
-.swatch-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-}
 
 .pill {
   padding: 6px 12px;
@@ -456,16 +321,16 @@ body {
   width: 46%;
   height: 68%;
   border-radius: 50%;
-  border: 2.5px dashed rgba(255, 214, 201, 0.78);
-  box-shadow: 0 0 0 9999px rgba(18, 18, 34, 0.28);
+  border: 2.5px dashed rgba(220, 234, 217, 0.85);
+  box-shadow: 0 0 0 9999px rgba(18, 30, 24, 0.28);
   transition: all 0.25s ease;
 }
 
 .face-oval.good {
-  border-color: #f08a8a;
+  border-color: #a3c9a8;
   box-shadow:
-    0 0 22px rgba(240, 138, 138, 0.5),
-    0 0 0 9999px rgba(18, 18, 34, 0.28);
+    0 0 22px rgba(163, 201, 168, 0.55),
+    0 0 0 9999px rgba(18, 30, 24, 0.28);
 }
 
 .tongue-outline {
@@ -474,8 +339,8 @@ body {
   height: 68%;
   margin-top: 10px;
   border-radius: 42% 42% 52% 52% / 28% 28% 72% 72%;
-  border: 2.5px dashed rgba(249, 199, 79, 0.85);
-  box-shadow: 0 0 0 9999px rgba(18, 18, 34, 0.3);
+  border: 2.5px dashed rgba(220, 234, 217, 0.88);
+  box-shadow: 0 0 0 9999px rgba(18, 30, 24, 0.3);
 }
 
 .zone-tag {
@@ -487,8 +352,8 @@ body {
   letter-spacing: 0.04em;
   padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(26, 27, 46, 0.85);
-  color: #ffd6c9;
+  background: rgba(30, 51, 40, 0.86);
+  color: #dcead9;
   white-space: nowrap;
 }
 
@@ -508,8 +373,8 @@ body {
   margin-top: 12px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(26, 27, 46, 0.84);
-  color: #fff7f4;
+  background: rgba(30, 51, 40, 0.84);
+  color: #f7f7f2;
   font-size: 12px;
   text-align: center;
 }
@@ -523,9 +388,9 @@ body {
   gap: 8px;
   padding: 6px 13px;
   border-radius: 999px;
-  background: rgba(26, 27, 46, 0.84);
-  color: #fff7f4;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(30, 51, 40, 0.84);
+  color: #f7f7f2;
+  border: 1px solid rgba(220, 234, 217, 0.22);
   font-size: 12px;
   font-weight: 600;
 }
@@ -539,10 +404,10 @@ body {
   gap: 8px;
   padding: 7px 14px;
   border-radius: 16px;
-  background: linear-gradient(135deg, rgba(109, 91, 166, 0.78), rgba(240, 138, 138, 0.72));
+  background: linear-gradient(135deg, rgba(46, 77, 61, 0.88), rgba(82, 127, 91, 0.84));
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  box-shadow: 0 6px 20px rgba(26, 27, 46, 0.35);
+  border: 1px solid rgba(220, 234, 217, 0.35);
+  box-shadow: 0 6px 20px rgba(18, 30, 24, 0.35);
 }
 
 .heart-icon {
@@ -879,15 +744,15 @@ body {
 }
 
 .pill-pns {
-  background: rgba(56, 189, 248, 0.18);
+  background: rgba(82, 127, 91, 0.16);
   color: var(--pns-color);
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  border: 1px solid rgba(82, 127, 91, 0.38);
 }
 
 .pill-sns {
-  background: rgba(249, 132, 74, 0.18);
+  background: rgba(217, 119, 6, 0.14);
   color: var(--sns-color);
-  border: 1px solid rgba(249, 132, 74, 0.45);
+  border: 1px solid rgba(217, 119, 6, 0.38);
 }
 
 .centered-bar {
@@ -920,7 +785,7 @@ body {
 }
 
 .fill-pns {
-  background: linear-gradient(90deg, #38bdf8, #6d5ba6);
+  background: linear-gradient(90deg, #527f5b, #2e4d3d);
 }
 
 .fill-sns {
@@ -1048,8 +913,8 @@ body {
 }
 
 .leg-ok {
-  background: rgba(109, 91, 166, 0.22);
-  color: var(--text-strong);
+  background: rgba(163, 201, 168, 0.36);
+  color: #2e4d3d;
 }
 
 .leg-ama {
@@ -1057,17 +922,9 @@ body {
   color: #b45309;
 }
 
-[data-theme="dusk"] .leg-ama {
-  color: #fde047;
-}
-
 .leg-heat {
-  background: rgba(233, 79, 55, 0.25);
-  color: #e94f37;
-}
-
-[data-theme="dusk"] .leg-heat {
-  color: #fda4af;
+  background: rgba(233, 79, 55, 0.2);
+  color: #c2410c;
 }
 
 .organ-chart-layout {
@@ -1091,16 +948,16 @@ body {
 }
 
 .svg-tongue-base {
-  fill: rgba(240, 138, 138, 0.16);
+  fill: rgba(220, 234, 217, 0.42);
   stroke: var(--accent-1);
   stroke-opacity: 0.45;
   stroke-width: 2;
 }
 
 .svg-zone {
-  fill: rgba(109, 91, 166, 0.22);
+  fill: rgba(163, 201, 168, 0.32);
   stroke: var(--accent-2);
-  stroke-opacity: 0.45;
+  stroke-opacity: 0.5;
   stroke-width: 1.2;
   transition: fill 0.3s ease;
 }

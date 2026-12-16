@@ -65,7 +65,7 @@ HRV_Demo/
 ├── vite.config.ts                 # `base: "./"` for GitHub Pages subpath & Vercel compatibility
 └── src/
     ├── vite-env.d.ts              # Vite `?url` import types
-    ├── style.css                  # Vibrant botanical forest aurora + frosted glassmorphism theme
+    ├── style.css                  # Finalized Sage botanical light theme (#2E4D3D, #527F5B, #A3C9A8, #DCEAD9, #F7F7F2)
     ├── main.ts                    # App controller, tab switcher with strict mutual camera exclusion
     ├── hrvAnalytics.ts            # Kubios-style HRV engine (RR peak detection, SDNN, RMSSD, SD1/SD2, Baevsky SI, LF/HF DFT, PNS/SNS)
     ├── tongueAnalyzer.ts          # On-device Canvas CV (9-organ zones, Ama coating, cracks, midline spine fissure, moisture, scalloping, shape)
