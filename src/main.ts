@@ -22,6 +22,25 @@ import { evaluateAyurvedicRubric, type AyurvedicReport } from "./ayurvedaRubric"
 
 const SCAN_DURATION_SEC = 60;
 type ScannerMode = "hrv" | "tongue";
+type ThemeName = "dusk" | "sunset" | "sage";
+
+// ===================== THEME SWITCHER =====================
+const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-theme-pick]"));
+function applyTheme(theme: ThemeName): void {
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem("mv_wellness_theme", theme);
+  for (const btn of themeButtons) {
+    btn.classList.toggle("active", btn.dataset.themePick === theme);
+  }
+}
+const savedTheme = localStorage.getItem("mv_wellness_theme") as ThemeName | null;
+applyTheme(savedTheme === "sunset" || savedTheme === "sage" ? savedTheme : "dusk");
+for (const btn of themeButtons) {
+  btn.addEventListener("click", () => {
+    const t = btn.dataset.themePick as ThemeName | undefined;
+    if (t) applyTheme(t);
+  });
+}
 
 // ===================== SHARED / TAB ELEMENTS =====================
 const tabHrv = document.getElementById("tab-hrv") as HTMLButtonElement;

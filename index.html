@@ -54,8 +54,18 @@
         </nav>
 
         <div class="header-badges">
-          <span class="pill pill-lime">100% On-Device</span>
-          <span class="pill pill-violet" id="backend-badge">Camera: Idle</span>
+          <div class="theme-switcher" role="group" aria-label="Color Palette">
+            <button class="theme-btn active" data-theme-pick="dusk" title="Dusk palette">
+              <span class="swatch-dot" style="background:#F08A8A"></span>Dusk
+            </button>
+            <button class="theme-btn" data-theme-pick="sunset" title="Sunset palette">
+              <span class="swatch-dot" style="background:#F9844A"></span>Sunset
+            </button>
+            <button class="theme-btn" data-theme-pick="sage" title="Sage palette">
+              <span class="swatch-dot" style="background:#527F5B"></span>Sage
+            </button>
+          </div>
+          <span class="pill pill-accent" id="backend-badge">Camera: Idle</span>
           <button id="btn-export-combined" class="btn btn-gold btn-sm" hidden>
             Export Combined JSON
           </button>
