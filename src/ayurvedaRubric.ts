@@ -50,8 +50,12 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
   );
 
   if (f.coating.coveragePct >= 12) {
+    const locText =
+      f.coating.giLocation === "Clear / Minimal"
+        ? "the visible surface"
+        : f.coating.giLocation.toLowerCase();
     summaryBullets.push(
-      `${f.coating.thickness} ${f.coating.tint.toLowerCase()} coating (${f.coating.texture.toLowerCase()}) is visible mainly across ${f.coating.giLocation.toLowerCase()}.`
+      `${f.coating.thickness} ${f.coating.tint.toLowerCase()} coating (${f.coating.texture.toLowerCase()}) is visible across ${locText}.`
     );
   } else {
     summaryBullets.push("Minimal or very thin light coating is visible across the assessable surface.");

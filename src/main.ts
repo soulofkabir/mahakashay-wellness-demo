@@ -129,16 +129,34 @@ const tReviewAlert = document.getElementById("t-review-alert") as HTMLDivElement
 const tReviewReasons = document.getElementById("t-review-reasons") as HTMLUListElement;
 const tReviewGuidance = document.getElementById("t-review-guidance") as HTMLParagraphElement;
 
-const tGroveName = document.getElementById("t-grove-name") as HTMLElement;
+const tDominant = document.getElementById("t-dominant") as HTMLElement;
 const tAma = document.getElementById("t-ama") as HTMLSpanElement;
+const barVata = document.getElementById("bar-vata") as HTMLDivElement;
+const barPitta = document.getElementById("bar-pitta") as HTMLDivElement;
+const barKapha = document.getElementById("bar-kapha") as HTMLDivElement;
+const pctVata = document.getElementById("pct-vata") as HTMLSpanElement;
+const pctPitta = document.getElementById("pct-pitta") as HTMLSpanElement;
+const pctKapha = document.getElementById("pct-kapha") as HTMLSpanElement;
+const tFlags = document.getElementById("t-flags") as HTMLDivElement;
+const tGroveName = document.getElementById("t-grove-name") as HTMLElement;
 const tGroveRationale = document.getElementById("t-grove-rationale") as HTMLParagraphElement;
 const tPractices = document.getElementById("t-practices") as HTMLUListElement;
+
+const tColorSwatch = document.getElementById("t-color-swatch") as HTMLSpanElement;
+const tBodyColor = document.getElementById("t-body-color") as HTMLSpanElement;
+const tBodySub = document.getElementById("t-body-sub") as HTMLDivElement;
+const tCoating = document.getElementById("t-coating") as HTMLDivElement;
+const tCoatingSub = document.getElementById("t-coating-sub") as HTMLDivElement;
+const tCracks = document.getElementById("t-cracks") as HTMLDivElement;
+const tCracksSub = document.getElementById("t-cracks-sub") as HTMLDivElement;
+const tMoisture = document.getElementById("t-moisture") as HTMLDivElement;
+const tScallopSub = document.getElementById("t-scallop-sub") as HTMLDivElement;
+const tZonesGrid = document.getElementById("t-zones-grid") as HTMLDivElement;
+
 const tSummaryBullets = document.getElementById("t-summary-bullets") as HTMLUListElement;
 const tRefNote = document.getElementById("t-ref-note") as HTMLParagraphElement;
 const tRegionsGrid = document.getElementById("t-regions-grid") as HTMLDivElement;
 const tLayersList = document.getElementById("t-layers-list") as HTMLDivElement;
-const tDominant = document.getElementById("t-dominant") as HTMLElement;
-const tDoshaNums = document.getElementById("t-dosha-nums") as HTMLSpanElement;
 const tZoneHighlights = document.getElementById("t-zone-highlights") as HTMLDivElement;
 const svgSpineLine = document.getElementById("svg-spine-line");
 const tRulesList = document.getElementById("t-rules-list") as HTMLUListElement;
@@ -768,19 +786,81 @@ function runQr3TonguePipeline(): void {
     tReviewAlert.hidden = true;
   }
 
-  // Mahakashay Van Grove Suggestion
+  // Dosha Balance (%) + Flags + Mahakashay Van Grove
+  tDominant.textContent = report.dominantTendency;
+  tAma.textContent = `Coating (Ama): ${report.amaLevel}`;
+  barVata.style.width = `${report.doshaScores.vata}%`;
+  barPitta.style.width = `${report.doshaScores.pitta}%`;
+  barKapha.style.width = `${report.doshaScores.kapha}%`;
+  pctVata.textContent = `${report.doshaScores.vata}%`;
+  pctPitta.textContent = `${report.doshaScores.pitta}%`;
+  pctKapha.textContent = `${report.doshaScores.kapha}%`;
+
+  const flagChips: string[] = [];
+  if (f.redTipFlag) flagChips.push(`<span class="flag-chip">Red Tip (Sadhaka Pitta)</span>`);
+  if (f.redLateralMarginsFlag) flagChips.push(`<span class="flag-chip">Red Margins</span>`);
+  if (f.cracks.midlineSpineCrack) flagChips.push(`<span class="flag-chip">Midline Fissure</span>`);
+  if (f.edgeScalloping.label !== "Smooth") {
+    flagChips.push(`<span class="flag-chip">${f.edgeScalloping.label}</span>`);
+  }
+  flagChips.push(`<span class="flag-chip info">Shape: ${f.shape.label}</span>`);
+  if (f.coating.giLocation !== "Clear / Minimal") {
+    flagChips.push(`<span class="flag-chip info">Coating: ${f.coating.giLocation}</span>`);
+  }
+  tFlags.innerHTML = flagChips.join("");
+
   tGroveName.textContent = `${report.recommendedGrove.sanskrit} — ${report.recommendedGrove.english}`;
-  tAma.textContent = `Coating: ${report.amaLevel}`;
   tGroveRationale.textContent = report.recommendedGrove.rationale;
   tPractices.innerHTML = report.dailyPractices.map((p) => `<li>${p}</li>`).join("");
 
-  // Evidence-Traced Appearance Summary
+  // 4 Visual Feature Cards
+  tColorSwatch.style.backgroundColor = f.bodyColor.hex;
+  tBodyColor.textContent = f.bodyColor.label.replace(" (Reference)", "");
+  tBodySub.textContent = `Redness ${f.bodyColor.rednessIndex}/100 · Sat ${f.bodyColor.saturationPct}%`;
+
+  tCoating.textContent = `${f.coating.coveragePct}% (${f.coating.tint})`;
+  tCoatingSub.textContent = `${f.coating.thickness} · ${f.coating.texture}`;
+
+  tCracks.textContent = f.cracks.severity;
+  tCracksSub.textContent = f.cracks.midlineSpineCrack
+    ? `Central midline groove · ${f.cracks.crackPixelPct}%`
+    : `Fissure index ${f.cracks.crackPixelPct}%`;
+
+  tMoisture.textContent = f.moisture.label.replace(" (Reference)", "");
+  tScallopSub.textContent = `${f.edgeScalloping.label} · ${f.sheen.label}`;
+
+  // 9-Zone Organ Breakdown Cards + Interactive SVG
+  tZonesGrid.innerHTML = f.zones
+    .map(
+      (z) => `
+      <div class="zone-card status-${z.status}">
+        <strong>${z.label}</strong>
+        <div class="zone-organs">${z.sanskrit}</div>
+        <div>Coat ${z.coatingPct}% · Red ${z.rednessScore}</div>
+      </div>
+    `
+    )
+    .join("");
+
+  for (const z of f.zones) {
+    const svgEl = document.getElementById(`svg-z-${z.id}`);
+    if (svgEl) {
+      svgEl.classList.remove("status-coated", "status-heat");
+      if (z.status === "coated") svgEl.classList.add("status-coated");
+      else if (z.status === "heat") svgEl.classList.add("status-heat");
+    }
+  }
+  if (svgSpineLine) {
+    svgSpineLine.classList.toggle("active", f.cracks.midlineSpineCrack);
+  }
+  tZoneHighlights.innerHTML = `<ul>${report.zoneHighlights.map((h) => `<li>${h}</li>`).join("")}</ul>`;
+
+  // Collapsible QR³ v1.0 Practitioner Detail
   tSummaryBullets.innerHTML = report.appearanceSummaryBullets
     .map((b) => `<li>${b}</li>`)
     .join("");
   tRefNote.textContent = report.referenceAppearanceNote;
 
-  // 6 QR3 Regions Visibility
   tRegionsGrid.innerHTML = f.qr3Regions
     .map(
       (reg) => `
@@ -792,7 +872,6 @@ function runQr3TonguePipeline(): void {
     )
     .join("");
 
-  // 5 Ordered QR3 Observation Layers
   tLayersList.innerHTML = f.qr3Layers
     .map(
       (layer) => `
@@ -815,23 +894,6 @@ function runQr3TonguePipeline(): void {
     )
     .join("");
 
-  // Interactive SVG 9-Zone Organ Map
-  for (const z of f.zones) {
-    const svgEl = document.getElementById(`svg-z-${z.id}`);
-    if (svgEl) {
-      svgEl.classList.remove("status-coated", "status-heat");
-      if (z.status === "coated") svgEl.classList.add("status-coated");
-      else if (z.status === "heat") svgEl.classList.add("status-heat");
-    }
-  }
-  if (svgSpineLine) {
-    svgSpineLine.classList.toggle("active", f.cracks.midlineSpineCrack);
-  }
-  tZoneHighlights.innerHTML = `<ul>${report.zoneHighlights.map((h) => `<li>${h}</li>`).join("")}</ul>`;
-
-  // Practitioner Candidate Associations (QR3 Section 5)
-  tDominant.textContent = report.dominantTendency;
-  tDoshaNums.textContent = `V ${report.doshaScores.vata}% · P ${report.doshaScores.pitta}% · K ${report.doshaScores.kapha}%`;
   tRulesList.innerHTML = report.practitionerHypotheses.length
     ? report.practitionerHypotheses
         .map(

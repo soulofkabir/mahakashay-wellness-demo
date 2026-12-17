@@ -881,7 +881,9 @@ export function analyzeTongueImage(
       description:
         coveragePct < 12
           ? "Minimal or very thin translucent coating across visible tissue."
-          : `${thickness} ${tint.toLowerCase()} coating (${texture.toLowerCase()}) distributed mainly across ${giLocation.toLowerCase()}.`,
+          : `${thickness} ${tint.toLowerCase()} coating (${texture.toLowerCase()}) distributed mainly across ${
+              giLocation === "Clear / Minimal" ? "the visible surface" : giLocation.toLowerCase()
+            }.`,
       extentOrSeverity: `${coverageCategory} · ${thickness} · ${texture}`,
       confidence: hasAngled && lightingQuality === "good" ? "high" : "moderate",
       sourceView: viewTag,

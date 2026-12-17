@@ -264,58 +264,14 @@
         </main>
       </div>
 
-      <!-- ===================== VIEW 2: JIHVA PARIKSHA (QR³ TONGUE SCANNER) ===================== -->
+      <!-- ===================== VIEW 2: JIHVA PARIKSHA (TONGUE SCANNER) ===================== -->
       <div id="view-tongue" class="view-section" hidden>
         <main class="grid">
           <section class="panel glass-card">
             <div class="panel-header">
-              <h2>Jihva Pariksha Capture (QR³ v1.0)</h2>
+              <h2>Jihva Pariksha Capture</h2>
               <span class="scan-timer" id="tongue-lighting-badge">Quality: —</span>
             </div>
-
-            <!-- QR3 Pre-Capture Context & Safety Check -->
-            <details class="qr3-context-box" open>
-              <summary>Pre-Capture Context &amp; Safety Check (optional — unknown stays unknown)</summary>
-              <div class="qr3-context-grid">
-                <label class="ctx-field">
-                  <span>Participant / Session ID</span>
-                  <input type="text" id="ctx-participant-id" placeholder="e.g. MV-001 (optional)" />
-                </label>
-                <label class="ctx-field">
-                  <span>Last Food / Tea / Coffee</span>
-                  <select id="ctx-food">
-                    <option value="unknown">Unknown / Not specified</option>
-                    <option value="fasted_morning">Morning fasted (ideal)</option>
-                    <option value="over_2h_ago">2–3+ hours ago</option>
-                    <option value="within_2h">Within last 2 hours</option>
-                  </select>
-                </label>
-                <label class="ctx-field">
-                  <span>Tongue Brushing / Scraping</span>
-                  <select id="ctx-oral">
-                    <option value="unknown">Unknown</option>
-                    <option value="not_cleaned">Not cleaned today (ideal)</option>
-                    <option value="brushed_or_scraped">Brushed or scraped today</option>
-                  </select>
-                </label>
-                <label class="ctx-field">
-                  <span>Hydration</span>
-                  <select id="ctx-hydration">
-                    <option value="unknown">Unknown</option>
-                    <option value="normal">Normal</option>
-                    <option value="low_dehydrated">Low / Dehydrated</option>
-                    <option value="high">Well hydrated</option>
-                  </select>
-                </label>
-              </div>
-              <label class="ctx-flag-check">
-                <input type="checkbox" id="ctx-redflag" />
-                <span>
-                  Any persistent sore, non-healing patch, unexplained bleeding, lump, pain, or
-                  swallowing difficulty? <em>(Triggers professional review safeguard)</em>
-                </span>
-              </label>
-            </details>
 
             <!-- 2-View Selector (QR3 Section 1) -->
             <div class="view-picker">
@@ -372,12 +328,56 @@
               </label>
             </div>
 
+            <!-- Optional Pre-Capture Context & Safety Check (Collapsed by default for clean UI) -->
+            <details class="qr3-context-box" style="margin-top: 12px">
+              <summary>Optional Pre-Capture Context &amp; Safety Check (QR³ Protocol)</summary>
+              <div class="qr3-context-grid">
+                <label class="ctx-field">
+                  <span>Participant / Session ID</span>
+                  <input type="text" id="ctx-participant-id" placeholder="e.g. MV-001 (optional)" />
+                </label>
+                <label class="ctx-field">
+                  <span>Last Food / Tea / Coffee</span>
+                  <select id="ctx-food">
+                    <option value="unknown">Unknown / Not specified</option>
+                    <option value="fasted_morning">Morning fasted (ideal)</option>
+                    <option value="over_2h_ago">2–3+ hours ago</option>
+                    <option value="within_2h">Within last 2 hours</option>
+                  </select>
+                </label>
+                <label class="ctx-field">
+                  <span>Tongue Brushing / Scraping</span>
+                  <select id="ctx-oral">
+                    <option value="unknown">Unknown</option>
+                    <option value="not_cleaned">Not cleaned today (ideal)</option>
+                    <option value="brushed_or_scraped">Brushed or scraped today</option>
+                  </select>
+                </label>
+                <label class="ctx-field">
+                  <span>Hydration</span>
+                  <select id="ctx-hydration">
+                    <option value="unknown">Unknown</option>
+                    <option value="normal">Normal</option>
+                    <option value="low_dehydrated">Low / Dehydrated</option>
+                    <option value="high">Well hydrated</option>
+                  </select>
+                </label>
+              </div>
+              <label class="ctx-flag-check">
+                <input type="checkbox" id="ctx-redflag" />
+                <span>
+                  Any persistent sore, non-healing patch, unexplained bleeding, lump, pain, or
+                  swallowing difficulty? <em>(Triggers professional review safeguard)</em>
+                </span>
+              </label>
+            </details>
+
             <!-- Interactive Classical Ayurvedic Tongue Organ Map SVG -->
             <div class="organ-chart-card">
               <div class="organ-chart-header">
                 <h3>Ayurvedic Tongue Map (Participant-Relative)</h3>
                 <div class="chart-legend">
-                  <span class="leg leg-ok">Reference</span>
+                  <span class="leg leg-ok">Balanced</span>
                   <span class="leg leg-ama">Coating</span>
                   <span class="leg leg-heat">Redness</span>
                 </div>
@@ -418,19 +418,18 @@
 
                 <div class="organ-chart-notes" id="t-zone-highlights">
                   <p>
-                    Capture or upload View 1 (Frontal) — and optionally View 2 (Downward-Angled) —
-                    to generate a QR³ v1.0 5-layer appearance report and Mahakashay Van grove
-                    suggestion.
+                    Capture or upload a tongue photo to illuminate each organ zone and view your
+                    Dosha balance, scores, and Mahakashay Van grove recommendation.
                   </p>
                 </div>
               </div>
             </div>
           </section>
 
-          <!-- Right: QR3 Quality Gate + Mahakashay Van Grove + 5-Layer Table + Practitioner View -->
+          <!-- Right: Easy-to-Read Visual Report + Collapsible QR³ Practitioner Detail -->
           <section class="panel glass-card">
             <div class="panel-header">
-              <h2>QR³ Tongue Report &amp; Grove Guide</h2>
+              <h2>Ayurvedic Jihva Report</h2>
               <button id="btn-tongue-export" class="btn btn-ghost btn-sm" disabled>
                 Download QR³ JSON
               </button>
@@ -438,15 +437,15 @@
 
             <div id="tongue-empty-state" class="empty-state">
               <p>
-                Capture a frontal tongue photo (plus an optional downward-angled view) to generate
-                the <strong>QR³ v1.0 Five-Layer Appearance Report</strong>, capture quality check,
-                regional visibility map, <strong>Mahakashay Van grove suggestion</strong>, and
-                practitioner-reviewable candidate associations.
+                Capture a frontal tongue photo (plus an optional downward-angled view) to see your
+                <strong>Dosha Balance (%)</strong>, <strong>Visual Metrics</strong>,
+                <strong>9-Organ Tongue Map</strong>, <strong>Mahakashay Van Grove Guide</strong>,
+                and the full <strong>QR³ v1.0 Practitioner Detail</strong>.
               </p>
             </div>
 
             <div id="tongue-report-container" hidden>
-              <!-- Capture Quality Status Banner -->
+              <!-- Compact Capture Quality Strip -->
               <div class="qr3-quality-banner" id="t-quality-banner">
                 <div class="quality-head">
                   <span class="quality-pill" id="t-quality-pill">USABLE</span>
@@ -463,51 +462,106 @@
                 <p id="t-review-guidance"></p>
               </div>
 
-              <!-- Mahakashay Van Grove Suggestion (Featured Prominently) -->
-              <div class="grove-card grove-featured">
-                <div class="grove-top-row">
+              <!-- Dosha Balance (%) + Ama + Mahakashay Van Grove -->
+              <div class="dosha-banner">
+                <div class="dosha-top">
                   <div>
-                    <div class="grove-kicker">Suggested Mahakashay Van Grove</div>
-                    <strong id="t-grove-name">—</strong>
+                    <div class="metric-title">Dominant Dosha Tendency</div>
+                    <div class="dosha-title" id="t-dominant">—</div>
                   </div>
-                  <span class="ama-pill" id="t-ama">Coating: —</span>
+                  <div class="ama-pill" id="t-ama">Coating: —</div>
                 </div>
-                <p id="t-grove-rationale"></p>
-                <ul class="practices-list" id="t-practices"></ul>
+
+                <div class="dosha-bars">
+                  <div class="dosha-row">
+                    <span>Vata</span>
+                    <div class="bar-track"><div class="bar-fill bar-vata" id="bar-vata"></div></div>
+                    <span class="mono" id="pct-vata">0%</span>
+                  </div>
+                  <div class="dosha-row">
+                    <span>Pitta</span>
+                    <div class="bar-track"><div class="bar-fill bar-pitta" id="bar-pitta"></div></div>
+                    <span class="mono" id="pct-pitta">0%</span>
+                  </div>
+                  <div class="dosha-row">
+                    <span>Kapha</span>
+                    <div class="bar-track"><div class="bar-fill bar-kapha" id="bar-kapha"></div></div>
+                    <span class="mono" id="pct-kapha">0%</span>
+                  </div>
+                </div>
+
+                <div class="flag-pills" id="t-flags"></div>
+
+                <div class="grove-card">
+                  <div class="grove-kicker">Suggested Mahakashay Van Grove</div>
+                  <strong id="t-grove-name">—</strong>
+                  <p id="t-grove-rationale"></p>
+                  <ul class="practices-list" id="t-practices"></ul>
+                </div>
               </div>
 
-              <!-- Evidence-Traced Appearance Summary (4-6 Observations) -->
-              <div class="qr3-summary-card">
-                <div class="zones-header">Visible Appearance Summary</div>
-                <ul class="summary-bullets" id="t-summary-bullets"></ul>
-                <p class="ref-note" id="t-ref-note"></p>
+              <!-- 4 Easy-to-Read Visual Feature Cards -->
+              <div class="metric-cards">
+                <article class="metric-card card-violet">
+                  <div class="metric-title">Tongue Body Color</div>
+                  <div class="color-row">
+                    <span class="color-swatch" id="t-color-swatch"></span>
+                    <span class="metric-value-sm" id="t-body-color">—</span>
+                  </div>
+                  <div class="metric-sub" id="t-body-sub">—</div>
+                </article>
+
+                <article class="metric-card card-gold">
+                  <div class="metric-title">Coating (Ama)</div>
+                  <div class="metric-value-sm" id="t-coating">—</div>
+                  <div class="metric-sub" id="t-coating-sub">—</div>
+                </article>
+
+                <article class="metric-card card-cyan">
+                  <div class="metric-title">Fissures &amp; Midline</div>
+                  <div class="metric-value-sm" id="t-cracks">—</div>
+                  <div class="metric-sub" id="t-cracks-sub">—</div>
+                </article>
+
+                <article class="metric-card card-emerald">
+                  <div class="metric-title">Moisture &amp; Margins</div>
+                  <div class="metric-value-sm" id="t-moisture">—</div>
+                  <div class="metric-sub" id="t-scallop-sub">—</div>
+                </article>
               </div>
 
-              <!-- 6 QR3 Regions Visibility Strip -->
+              <!-- 9-Zone Organ Breakdown Cards -->
               <div class="zones-box">
-                <div class="zones-header">6-Region Visibility (Participant-Relative)</div>
-                <div class="region-chips" id="t-regions-grid"></div>
+                <div class="zones-header">9-Zone Organ Breakdown (Coating % &amp; Redness)</div>
+                <div class="zones-grid" id="t-zones-grid"></div>
               </div>
 
-              <!-- 5 Ordered QR3 Observation Layers Table -->
-              <div class="zones-box">
-                <div class="zones-header">Five-Layer Visual Findings (QR³ Order)</div>
-                <div class="qr3-layers-list" id="t-layers-list"></div>
-              </div>
-
-              <!-- Collapsible Practitioner Candidate Associations + Raw JSON -->
+              <!-- Collapsible QR³ v1.0 Practitioner Detail (For Anil & Dr. Sangeeta) -->
               <div class="diagnostics-box">
                 <details>
                   <summary>
-                    QR³ v1.0 Practitioner Candidate Associations (For Dr. Sangeeta / Reviewer)
+                    QR³ v1.0 Practitioner Detail — 5-Layer Findings, Regions &amp; Candidate Mappings
                   </summary>
-                  <div class="dosha-mini-wrap">
-                    <div class="dosha-mini-head">
-                      <span>Exploratory Dosha Routing Tendency: <strong id="t-dominant">—</strong></span>
-                      <span class="mono" id="t-dosha-nums"></span>
-                    </div>
+                  <div class="qr3-summary-card" style="margin-top: 8px">
+                    <div class="zones-header">Plain-Language Appearance Summary</div>
+                    <ul class="summary-bullets" id="t-summary-bullets"></ul>
+                    <p class="ref-note" id="t-ref-note"></p>
                   </div>
-                  <ul class="rules-list" id="t-rules-list"></ul>
+
+                  <div class="zones-box">
+                    <div class="zones-header">6-Region Visibility (Participant-Relative)</div>
+                    <div class="region-chips" id="t-regions-grid"></div>
+                  </div>
+
+                  <div class="zones-box">
+                    <div class="zones-header">Five-Layer Visual Findings (QR³ Order)</div>
+                    <div class="qr3-layers-list" id="t-layers-list"></div>
+                  </div>
+
+                  <div class="zones-box">
+                    <div class="zones-header">QR³ v1.0 Candidate Traditional Associations</div>
+                    <ul class="rules-list" id="t-rules-list"></ul>
+                  </div>
                 </details>
                 <details style="margin-top: 8px">
                   <summary>Structured QR³ Engine Record (JSON Payload)</summary>
@@ -517,10 +571,9 @@
             </div>
 
             <footer class="disclaimer">
-              Aligned with <strong>QR³ Camera-Based Tongue Analysis Guidelines (v1.0)</strong> +
-              Mahakashay Van grove mapping in <code>src/ayurvedaRubric.ts</code>. Automatic output
-              describes visible appearance only; traditional associations require practitioner
-              review. Not a medical diagnostic device.
+              On-device visual Jihva Pariksha + <strong>QR³ v1.0</strong> guidelines &amp;
+              Mahakashay Van grove mapping in <code>src/ayurvedaRubric.ts</code>. Wellness &amp;
+              educational prototype only; not a medical diagnostic device.
             </footer>
           </section>
         </main>
