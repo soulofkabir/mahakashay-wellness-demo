@@ -15,6 +15,7 @@ import {
 } from "./hrvAnalytics";
 import {
   analyzeTongueImage,
+  type CaptureContext,
   type OverlayMode,
   type TongueAnalysisResult,
 } from "./tongueAnalyzer";
@@ -90,7 +91,17 @@ const diagPre = document.getElementById("diag-pre") as HTMLPreElement;
 const summaryBox = document.getElementById("summary-box") as HTMLDivElement;
 const summaryNote = document.getElementById("summary-note") as HTMLParagraphElement;
 
-// ===================== TONGUE ELEMENTS =====================
+// ===================== TONGUE ELEMENTS (QR³ v1.0) =====================
+const ctxParticipantId = document.getElementById("ctx-participant-id") as HTMLInputElement;
+const ctxFood = document.getElementById("ctx-food") as HTMLSelectElement;
+const ctxOral = document.getElementById("ctx-oral") as HTMLSelectElement;
+const ctxHydration = document.getElementById("ctx-hydration") as HTMLSelectElement;
+const ctxRedflag = document.getElementById("ctx-redflag") as HTMLInputElement;
+
+const viewPills = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-capture-view]"));
+const statusViewFrontal = document.getElementById("status-view-frontal") as HTMLElement;
+const statusViewAngled = document.getElementById("status-view-angled") as HTMLElement;
+
 const tongueVideo = document.getElementById("tongue-video") as HTMLVideoElement;
 const tongueCanvas = document.getElementById("tongue-result-canvas") as HTMLCanvasElement;
 const tongueGuide = document.getElementById("tongue-guide") as HTMLDivElement;
@@ -109,31 +120,27 @@ const btnTongueExport = document.getElementById("btn-tongue-export") as HTMLButt
 
 const tongueEmptyState = document.getElementById("tongue-empty-state") as HTMLDivElement;
 const tongueReportContainer = document.getElementById("tongue-report-container") as HTMLDivElement;
-const tDominant = document.getElementById("t-dominant") as HTMLDivElement;
-const tAma = document.getElementById("t-ama") as HTMLDivElement;
-const barVata = document.getElementById("bar-vata") as HTMLDivElement;
-const barPitta = document.getElementById("bar-pitta") as HTMLDivElement;
-const barKapha = document.getElementById("bar-kapha") as HTMLDivElement;
-const pctVata = document.getElementById("pct-vata") as HTMLSpanElement;
-const pctPitta = document.getElementById("pct-pitta") as HTMLSpanElement;
-const pctKapha = document.getElementById("pct-kapha") as HTMLSpanElement;
-const tFlags = document.getElementById("t-flags") as HTMLDivElement;
+const tQualityBanner = document.getElementById("t-quality-banner") as HTMLDivElement;
+const tQualityPill = document.getElementById("t-quality-pill") as HTMLSpanElement;
+const tSessionMeta = document.getElementById("t-session-meta") as HTMLSpanElement;
+const tQualityReasons = document.getElementById("t-quality-reasons") as HTMLUListElement;
+const tRetakePrompt = document.getElementById("t-retake-prompt") as HTMLParagraphElement;
+const tReviewAlert = document.getElementById("t-review-alert") as HTMLDivElement;
+const tReviewReasons = document.getElementById("t-review-reasons") as HTMLUListElement;
+const tReviewGuidance = document.getElementById("t-review-guidance") as HTMLParagraphElement;
+
 const tGroveName = document.getElementById("t-grove-name") as HTMLElement;
+const tAma = document.getElementById("t-ama") as HTMLSpanElement;
 const tGroveRationale = document.getElementById("t-grove-rationale") as HTMLParagraphElement;
 const tPractices = document.getElementById("t-practices") as HTMLUListElement;
+const tSummaryBullets = document.getElementById("t-summary-bullets") as HTMLUListElement;
+const tRefNote = document.getElementById("t-ref-note") as HTMLParagraphElement;
+const tRegionsGrid = document.getElementById("t-regions-grid") as HTMLDivElement;
+const tLayersList = document.getElementById("t-layers-list") as HTMLDivElement;
+const tDominant = document.getElementById("t-dominant") as HTMLElement;
+const tDoshaNums = document.getElementById("t-dosha-nums") as HTMLSpanElement;
 const tZoneHighlights = document.getElementById("t-zone-highlights") as HTMLDivElement;
 const svgSpineLine = document.getElementById("svg-spine-line");
-
-const tColorSwatch = document.getElementById("t-color-swatch") as HTMLSpanElement;
-const tBodyColor = document.getElementById("t-body-color") as HTMLSpanElement;
-const tBodySub = document.getElementById("t-body-sub") as HTMLDivElement;
-const tCoating = document.getElementById("t-coating") as HTMLDivElement;
-const tCoatingSub = document.getElementById("t-coating-sub") as HTMLDivElement;
-const tCracks = document.getElementById("t-cracks") as HTMLDivElement;
-const tCracksSub = document.getElementById("t-cracks-sub") as HTMLDivElement;
-const tMoisture = document.getElementById("t-moisture") as HTMLDivElement;
-const tScallopSub = document.getElementById("t-scallop-sub") as HTMLDivElement;
-const tZonesGrid = document.getElementById("t-zones-grid") as HTMLDivElement;
 const tRulesList = document.getElementById("t-rules-list") as HTMLUListElement;
 const tJsonPre = document.getElementById("t-json-pre") as HTMLPreElement;
 
@@ -164,9 +171,13 @@ let breathEnabled = false;
 let breathTimer: number | null = null;
 let breathStartMs = 0;
 
-// Tongue state
+// Tongue state (2-view QR³)
 let tongueStream: MediaStream | null = null;
 let countdownTimer: number | null = null;
+let activeCaptureView: "frontal" | "angled" = "frontal";
+let frontalCanvasStore: HTMLCanvasElement | null = null;
+let angledCanvasStore: HTMLCanvasElement | null = null;
+let lastCaptureSource: "webcam" | "upload" = "webcam";
 let lastTongueAnalysis: TongueAnalysisResult | null = null;
 let lastTongueReport: AyurvedicReport | null = null;
 let currentOverlay: OverlayMode = "zones";
@@ -676,11 +687,37 @@ function drawTongueOverlay(mode: OverlayMode): void {
   }
 }
 
-function runTonguePipelineFromCanvas(
-  sourceCanvas: HTMLCanvasElement,
-  source: "webcam" | "upload"
-): void {
-  const analysis = analyzeTongueImage(sourceCanvas, source);
+function readCaptureContext(): CaptureContext {
+  return {
+    participantId: ctxParticipantId.value.trim() || "anonymous",
+    lastFoodTiming: ctxFood.value as CaptureContext["lastFoodTiming"],
+    oralCleaning: ctxOral.value as CaptureContext["oralCleaning"],
+    hydration: ctxHydration.value as CaptureContext["hydration"],
+    recentNotes: "",
+    redFlagSymptoms: ctxRedflag.checked,
+  };
+}
+
+function selectCaptureView(view: "frontal" | "angled"): void {
+  activeCaptureView = view;
+  for (const pill of viewPills) {
+    pill.classList.toggle("active", pill.dataset.captureView === view);
+  }
+}
+
+function runQr3TonguePipeline(): void {
+  if (!frontalCanvasStore) {
+    setTongueStatus("warmup", "View 2 saved — now capture or upload View 1 (Frontal) to analyze.");
+    return;
+  }
+
+  const ctx = readCaptureContext();
+  const analysis = analyzeTongueImage(
+    frontalCanvasStore,
+    lastCaptureSource,
+    ctx,
+    angledCanvasStore
+  );
   const report = evaluateAyurvedicRubric(analysis.features);
 
   lastTongueAnalysis = analysis;
@@ -693,51 +730,92 @@ function runTonguePipelineFromCanvas(
   drawTongueOverlay(currentOverlay);
 
   const f = analysis.features;
-  tongueLightingBadge.textContent = `Lighting: ${f.lightingQuality} (L=${f.meanLuminance})`;
-  setTongueStatus("live", `Analyzed (${source}) — switch visual overlays below`);
+  const statusLabel = f.captureStatus.replace(/_/g, " ").toUpperCase();
+  tongueLightingBadge.textContent = `Quality: ${statusLabel}`;
+  setTongueStatus(
+    f.captureStatus === "retake_required" ? "error" : "live",
+    f.captureStatus === "retake_required"
+      ? "Retake recommended — see corrective guidance"
+      : `Analyzed (${f.viewsCaptured.angled ? "Frontal + Angled" : "Frontal"})`
+  );
 
   tongueEmptyState.hidden = true;
   tongueReportContainer.hidden = false;
   btnTongueExport.disabled = false;
 
-  tDominant.textContent = report.dominantTendency;
-  tAma.textContent = `Ama: ${report.amaLevel}`;
+  // Capture Quality Banner
+  tQualityBanner.className = `qr3-quality-banner status-${f.captureStatus}`;
+  tQualityPill.textContent = statusLabel;
+  tSessionMeta.textContent = `${f.sessionId} · ${f.viewsCaptured.angled ? "2 views" : "1 view"}`;
+  tQualityReasons.innerHTML = f.qualityReasons.length
+    ? f.qualityReasons.map((r) => `<li>${r}</li>`).join("")
+    : `<li>Framing, neutral lighting, focus, and visible regions passed capture checks.</li>`;
+  if (f.retakePrompt) {
+    tRetakePrompt.textContent = f.retakePrompt;
+    tRetakePrompt.hidden = false;
+  } else {
+    tRetakePrompt.hidden = true;
+  }
 
-  barVata.style.width = `${report.doshaScores.vata}%`;
-  barPitta.style.width = `${report.doshaScores.pitta}%`;
-  barKapha.style.width = `${report.doshaScores.kapha}%`;
-  pctVata.textContent = `${report.doshaScores.vata}%`;
-  pctPitta.textContent = `${report.doshaScores.pitta}%`;
-  pctKapha.textContent = `${report.doshaScores.kapha}%`;
+  // Clinical Review Safeguard
+  if (report.professionalReviewFlag.required) {
+    tReviewAlert.hidden = false;
+    tReviewReasons.innerHTML = report.professionalReviewFlag.reasons
+      .map((r) => `<li>${r}</li>`)
+      .join("");
+    tReviewGuidance.textContent = report.professionalReviewFlag.guidance;
+  } else {
+    tReviewAlert.hidden = true;
+  }
 
-  // Special flags
-  const flags: string[] = [];
-  if (f.redTipFlag) flags.push(`<span class="flag-chip">Red Tip · Heart / Sadhaka Pitta</span>`);
-  if (f.cracks.midlineSpineCrack)
-    flags.push(`<span class="flag-chip">Midline Spine Fissure · Vata Tension</span>`);
-  flags.push(`<span class="flag-chip info">GI Ama: ${f.coating.giLocation}</span>`);
-  flags.push(`<span class="flag-chip info">${f.shape.label}</span>`);
-  tFlags.innerHTML = flags.join("");
-
+  // Mahakashay Van Grove Suggestion
   tGroveName.textContent = `${report.recommendedGrove.sanskrit} — ${report.recommendedGrove.english}`;
+  tAma.textContent = `Coating: ${report.amaLevel}`;
   tGroveRationale.textContent = report.recommendedGrove.rationale;
   tPractices.innerHTML = report.dailyPractices.map((p) => `<li>${p}</li>`).join("");
 
-  // Color, Coating, Cracks, Moisture cards
-  tColorSwatch.style.background = f.bodyColor.hex;
-  tBodyColor.textContent = f.bodyColor.label;
-  tBodySub.textContent = `${f.bodyColor.hex} · Redness ${f.bodyColor.rednessIndex}/100`;
+  // Evidence-Traced Appearance Summary
+  tSummaryBullets.innerHTML = report.appearanceSummaryBullets
+    .map((b) => `<li>${b}</li>`)
+    .join("");
+  tRefNote.textContent = report.referenceAppearanceNote;
 
-  tCoating.textContent = `${f.coating.coveragePct}% (${f.coating.thickness})`;
-  tCoatingSub.textContent = `Tint: ${f.coating.tint} · ${f.coating.giLocation}`;
+  // 6 QR3 Regions Visibility
+  tRegionsGrid.innerHTML = f.qr3Regions
+    .map(
+      (reg) => `
+      <div class="region-chip vis-${reg.visibility}">
+        <strong>${reg.label}</strong>
+        <span>${reg.visibility.replace("_", " ")}</span>
+      </div>
+    `
+    )
+    .join("");
 
-  tCracks.textContent = `${f.cracks.score} / 10`;
-  tCracksSub.textContent = `${f.cracks.severity}${f.cracks.midlineSpineCrack ? " · Midline fissure" : ""}`;
+  // 5 Ordered QR3 Observation Layers
+  tLayersList.innerHTML = f.qr3Layers
+    .map(
+      (layer) => `
+      <div class="qr3-layer-row">
+        <div class="layer-top">
+          <strong>${layer.layerNumber}. ${layer.layerName}</strong>
+          <span class="layer-meta">
+            <span class="layer-badge">${layer.status.replace(/_/g, " ")}</span>
+            <span class="layer-badge">${layer.confidence} conf.</span>
+            <span class="layer-badge">${layer.sourceView}</span>
+          </span>
+        </div>
+        <p class="layer-desc">${layer.description}</p>
+        <div class="layer-foot">
+          <span>Regions: ${layer.regions.join(", ")}</span>
+          ${layer.limitingArtifacts.length ? `<span>· Artifacts: ${layer.limitingArtifacts.join("; ")}</span>` : ""}
+        </div>
+      </div>
+    `
+    )
+    .join("");
 
-  tMoisture.textContent = f.moisture.label;
-  tScallopSub.textContent = `Margins: ${f.edgeScalloping.label} (${f.edgeScalloping.score}/10)`;
-
-  // Update interactive SVG 9-Zone Organ Map
+  // Interactive SVG 9-Zone Organ Map
   for (const z of f.zones) {
     const svgEl = document.getElementById(`svg-z-${z.id}`);
     if (svgEl) {
@@ -749,31 +827,34 @@ function runTonguePipelineFromCanvas(
   if (svgSpineLine) {
     svgSpineLine.classList.toggle("active", f.cracks.midlineSpineCrack);
   }
-
   tZoneHighlights.innerHTML = `<ul>${report.zoneHighlights.map((h) => `<li>${h}</li>`).join("")}</ul>`;
 
-  // 9-zone cards
-  tZonesGrid.innerHTML = f.zones
-    .map(
-      (z) => `
-      <div class="zone-card ${z.status !== "balanced" ? `status-${z.status}` : ""}">
-        <strong>${z.label}</strong>
-        <div class="zone-organs">${z.sanskrit}</div>
-        <div>Coat: <span class="mono">${z.coatingPct}%</span> · Red: <span class="mono">${z.rednessScore}</span></div>
-      </div>
-    `
-    )
-    .join("");
+  // Practitioner Candidate Associations (QR3 Section 5)
+  tDominant.textContent = report.dominantTendency;
+  tDoshaNums.textContent = `V ${report.doshaScores.vata}% · P ${report.doshaScores.pitta}% · K ${report.doshaScores.kapha}%`;
+  tRulesList.innerHTML = report.practitionerHypotheses.length
+    ? report.practitionerHypotheses
+        .map(
+          (h) =>
+            `<li><code>${h.ruleId}</code> (${h.mappingVersion}) — <strong>${h.observation}:</strong> ${h.candidateInterpretation} <em class="uncert-note">(${h.uncertaintyNote})</em></li>`
+        )
+        .join("")
+    : `<li>No specific deviation patterns triggered; appearance aligns closely with the neutral descriptive reference.</li>`;
 
-  tRulesList.innerHTML = report.triggeredRules
-    .map(
-      (r) =>
-        `<li><code>${r.ruleId}</code> — <strong>${r.observation}:</strong> ${r.ayurvedicMeaning}</li>`
-    )
-    .join("");
-
-  tJsonPre.textContent = JSON.stringify({ features: f, ayurvedicReport: report }, null, 2);
+  tJsonPre.textContent = JSON.stringify({ qr3EngineRecord: f, report }, null, 2);
   updateCombinedExportVisibility();
+}
+
+function ingestTongueView(snap: HTMLCanvasElement, source: "webcam" | "upload"): void {
+  lastCaptureSource = source;
+  if (activeCaptureView === "frontal") {
+    frontalCanvasStore = snap;
+    statusViewFrontal.textContent = `Captured (${source})`;
+  } else {
+    angledCanvasStore = snap;
+    statusViewAngled.textContent = `Captured (${source})`;
+  }
+  runQr3TonguePipeline();
 }
 
 function captureTongueFrameNow(): void {
@@ -784,12 +865,13 @@ function captureTongueFrameNow(): void {
   const ctx = snap.getContext("2d");
   if (!ctx) return;
 
+  // Un-mirror webcam preview so left/right remain participant-relative
   ctx.translate(snap.width, 0);
   ctx.scale(-1, 1);
   ctx.drawImage(tongueVideo, 0, 0, snap.width, snap.height);
 
   stopTongueCamera();
-  runTonguePipelineFromCanvas(snap, "webcam");
+  ingestTongueView(snap, "webcam");
 }
 
 function captureTongueWithCountdown(): void {
@@ -825,7 +907,7 @@ function handleTonguePhotoUpload(file: File): void {
     const ctx = snap.getContext("2d");
     if (ctx) {
       ctx.drawImage(img, 0, 0);
-      runTonguePipelineFromCanvas(snap, "upload");
+      ingestTongueView(snap, "upload");
     }
     URL.revokeObjectURL(url);
   };
@@ -840,6 +922,13 @@ function handleTonguePhotoUpload(file: File): void {
 tabHrv.addEventListener("click", () => void switchMode("hrv"));
 tabTongue.addEventListener("click", () => void switchMode("tongue"));
 btnGoTongue.addEventListener("click", () => void switchMode("tongue"));
+
+for (const pill of viewPills) {
+  pill.addEventListener("click", () => {
+    const v = pill.dataset.captureView as "frontal" | "angled" | undefined;
+    if (v) selectCaptureView(v);
+  });
+}
 
 btnStart.addEventListener("click", () => void startHrvScan());
 btnStop.addEventListener("click", () => void stopHrvScan(true));

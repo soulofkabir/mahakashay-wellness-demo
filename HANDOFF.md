@@ -160,3 +160,21 @@ Production infrastructure for **Mahakashay Van** is locked to **Vercel** (fronte
 2. **Create Vercel API Routes** (`/api/hrv-proxy` for `vitallens.js`, `/api/tongue-analyze` for Gemini Vision structured JSON + grounded narrative synthesis) with Supabase Auth verification and Admin/VIP Guest Pass token support.
 3. **Design Supabase Schema + RLS** (`wellness_sessions` linking pre-tour and post-tour `hrv_scans` + `tongue_scans`, `vip_guest_passes`, and Phase 2 `ayurveda_rubric`).
 4. **Embed into Mahakashay Van** using the finalized **Sage** palette (`#2E4D3D`, `#527F5B`, `#A3C9A8`, `#DCEAD9`, `#F7F7F2`), Guided Arrival Check-In, Post-Tour Before/After comparison screen, and toggleable Web Audio / voice Prana pacer.
+
+---
+
+## 8. QR³ Camera-Based Tongue Analysis Integration (Anil & Dr. Sangeeta, v1.0)
+
+Incorporated from `QR3_Camera_Tongue_Analysis_Guidelines.md` (QR³ *Bio-Energetic Evaluation through Tongue Analysis*, v1.0):
+
+### Live in the Demo (`/Users/heartmath/Documents/HRV_Demo`)
+- **Pre-Capture Context & Safety Check:** Optional fields for Participant/Session ID, last food/tea/coffee timing, tongue brushing/scraping, hydration (*"unknown stays unknown"*), plus oral red-flag symptom check (persistent sore, non-healing patch, bleeding, lump, pain, swallowing difficulty → triggers **Professional Review Recommended** banner).
+- **2-View Capture Flow:** Supports **View 1 (Frontal, mouth height)** and optional **View 2 (Downward-Angled, clarifies coating)** via webcam (auto un-mirrored so left/right stay participant-relative) or photo upload.
+- **Capture Quality Gate:** Returns `usable`, `usable_with_limitations`, or `retake_required` with specific reasons and corrective retake prompts (checking framing, luminance, glare, Laplacian sharpness, and posterior/root visibility).
+- **6 Participant-Relative Regions + 5 Ordered Visual Layers:** Evaluates visibility (`visible` / `partly_visible` / `not_visible`) across Tip, Anterior Third, Central Body, Left Margin, Right Margin, and Posterior/Root, and outputs the 5 ordered QR³ layers (*Body color*, *Shape and apparent tone*, *Coating*, *Apparent moisture*, *Sheen and surface clarity*) with status (`observed` / `checked_not_seen` / `not_assessable`), confidence, source view, and limiting artifacts.
+- **Mahakashay Van Grove Suggestion + Practitioner Candidate Associations:** Displays the **Mahakashay Van pilot grove suggestion** prominently alongside the descriptive appearance summary, while keeping all **12 QR³ Section 5 candidate traditional associations** (`mappingVersion: "QR³ v1.0"`) in a dedicated practitioner-reviewable section without automated diagnoses or uncalibrated 0–10 energetic scores.
+
+### Production Spec (Vercel + Supabase + Gemini Vision)
+- **Gemini Vision Structured JSON Schema:** Enforce the exact QR³ 5-layer + 6-region + artifact schema in `/api/tongue-analyze` so lighting, texture, luster vs. glare, red dots, and discrete patches are assessed accurately.
+- **Baseline vs. Follow-Up Comparison (QR³ Section 4):** Store matched baseline and follow-up sessions in Supabase, display side-by-side full unedited photos, grade pair comparability **A** (comparable) / **B** (interpretable with reservations) / **C** (limited) / **D** (not interpretable), and record plain-language per-feature change (`less dense`, `more pronounced`, `unchanged`, `newly observed` only if visible at baseline, `not assessable`).
+- **Practitioner Review Workflow:** Allow Dr. Sangeeta / Anil to review candidate hypotheses and assign QR³'s 6 paired response categories (*clear positive*, *subtle vitality-level improvement*, *partial/mixed*, *stable unresolved*, *potential deterioration*, *indeterminate*) plus any calibrated practitioner-assigned scores.
