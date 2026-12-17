@@ -41,13 +41,25 @@ function escapeHtml(text: string): string {
 /**
  * Opens a clean, print-ready Mahakashay Van Bio-Energetic Evaluation Report
  * modeled after Dr. Sangeeta Nehra & Dr. Anil Sinha's RRH client PDF reports,
- * and launches the browser Print / Save-as-PDF dialog.
+ * matching the web Dominant Dosha Tendency visual card, and launches Print / Save PDF.
  */
 export function openPrintableClientReport(input: PrintableReportInput): void {
   const { features, report, currentImageDataUrl, wellbeing, hrvSummary, baseline, followup, comparison } = input;
   const s = report.bioenergeticScores;
   const participant = features.context.participantId || "Guest Visitor";
   const dateStr = new Date(features.timestamp).toLocaleString();
+
+  const flagChips: string[] = [];
+  if (features.redTipFlag) flagChips.push(`<span class="flag-chip">Red Tip (Sadhaka Pitta)</span>`);
+  if (features.redLateralMarginsFlag) flagChips.push(`<span class="flag-chip">Red Margins</span>`);
+  if (features.cracks.midlineSpineCrack) flagChips.push(`<span class="flag-chip">Midline Fissure</span>`);
+  if (features.edgeScalloping.label !== "Smooth") {
+    flagChips.push(`<span class="flag-chip">${escapeHtml(features.edgeScalloping.label)}</span>`);
+  }
+  flagChips.push(`<span class="flag-chip info">Shape: ${escapeHtml(features.shape.label)}</span>`);
+  if (features.coating.giLocation !== "Clear / Minimal") {
+    flagChips.push(`<span class="flag-chip info">Coating: ${escapeHtml(features.coating.giLocation)}</span>`);
+  }
 
   const imagePanelHtml =
     baseline && followup
@@ -144,18 +156,38 @@ export function openPrintableClientReport(input: PrintableReportInput): void {
   <meta charset="UTF-8" />
   <title>Mahakashay Van — Bio-Energetic Evaluation Report (${escapeHtml(participant)})</title>
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1e3328; background: #fff; margin: 0; padding: 28px 34px; line-height: 1.45; font-size: 12.5px; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1e3328; background: #fff; margin: 0; padding: 28px 34px; line-height: 1.45; font-size: 12.5px; }
     .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #2e4d3d; padding-bottom: 12px; margin-bottom: 18px; }
-    .head h1 { margin: 0; font-family: Georgia, serif; font-size: 24px; color: #2e4d3d; }
+    .head h1 { margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 26px; color: #2e4d3d; }
     .head p { margin: 3px 0 0; color: #526b5e; font-size: 12px; }
     .meta { text-align: right; font-size: 11.5px; color: #526b5e; }
     .sec { margin-bottom: 16px; page-break-inside: avoid; }
-    h2 { font-family: Georgia, serif; font-size: 16px; color: #2e4d3d; border-bottom: 1px solid #dcead9; padding-bottom: 4px; margin: 0 0 9px; }
-    .grove { background: #f3f7f1; border: 1px solid #a3c9a8; border-left: 4px solid #2e4d3d; border-radius: 8px; padding: 11px 14px; }
+    h2 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 18px; color: #2e4d3d; border-bottom: 1px solid #dcead9; padding-bottom: 4px; margin: 0 0 9px; }
+
+    /* Web-matched Dominant Dosha Tendency Card */
+    .dosha-banner { background: #f4f8f2; border: 1px solid rgba(46, 77, 61, 0.16); border-radius: 16px; padding: 15px 16px; margin-bottom: 12px; }
+    .dosha-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .dosha-kicker { font-size: 11px; font-weight: 700; color: #526b5e; text-transform: uppercase; letter-spacing: 0.06em; }
+    .dosha-title { font-family: "Cormorant Garamond", Georgia, serif; font-size: 26px; font-weight: 700; color: #13221a; line-height: 1.1; margin-top: 2px; }
+    .ama-pill { padding: 5px 13px; border-radius: 999px; font-size: 12px; font-weight: 700; background: linear-gradient(135deg, #a3c9a8 0%, #527f5b 100%); color: #ffffff; white-space: nowrap; }
+    .dosha-bars { display: grid; gap: 8px; margin-bottom: 12px; }
+    .dosha-row { display: grid; grid-template-columns: 52px 1fr 42px; align-items: center; gap: 10px; font-size: 12.5px; color: #1e3328; }
+    .dosha-pct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; }
+    .bar-track { height: 9px; border-radius: 999px; background: rgba(46, 77, 61, 0.07); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .bar-vata { background: linear-gradient(90deg, #6d5ba6, #b9a7e0); }
+    .bar-pitta { background: linear-gradient(90deg, #e94f37, #f9844a); }
+    .bar-kapha { background: linear-gradient(90deg, #527f5b, #a3c9a8); }
+    .flag-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .flag-chip { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(240, 138, 138, 0.2); border: 1px solid rgba(240, 138, 138, 0.45); color: #13221a; }
+    .flag-chip.info { background: rgba(46, 77, 61, 0.05); border-color: rgba(46, 77, 61, 0.16); color: #1e3328; }
+
+    .grove { background: linear-gradient(150deg, rgba(163, 201, 168, 0.22), #ffffff); border: 1px solid rgba(82, 127, 91, 0.28); border-left: 4px solid #2e4d3d; border-radius: 12px; padding: 11px 14px; }
+    .grove-kicker { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #2e4d3d; margin-bottom: 2px; }
     .grove strong { font-size: 14.5px; color: #13221a; display: block; margin-bottom: 4px; }
     .grove ul { margin: 6px 0 0; padding-left: 18px; }
-    .dosha-line { display: flex; gap: 14px; margin: 8px 0 0; font-weight: 600; color: #2e4d3d; }
+
     .img-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .img-box, .img-single { border: 1px solid #dcead9; border-radius: 8px; padding: 8px; text-align: center; background: #fafcf9; }
     .img-box img { max-width: 100%; max-height: 200px; border-radius: 6px; object-fit: contain; }
@@ -198,16 +230,42 @@ export function openPrintableClientReport(input: PrintableReportInput): void {
   </header>
 
   <section class="sec">
-    <h2>1. Suggested Mahakashay Van Grove &amp; Dosha Balance</h2>
-    <div class="grove">
-      <strong>${escapeHtml(report.recommendedGrove.sanskrit)} — ${escapeHtml(report.recommendedGrove.english)}</strong>
-      <div>${escapeHtml(report.recommendedGrove.rationale)}</div>
-      <div class="dosha-line">
-        <span>Dominant Tendency: ${escapeHtml(report.dominantTendency)}</span>
-        <span>Vata ${report.doshaScores.vata}% · Pitta ${report.doshaScores.pitta}% · Kapha ${report.doshaScores.kapha}%</span>
-        <span>Coating (Āma): ${escapeHtml(report.amaLevel)}</span>
+    <h2>1. Dominant Dosha Tendency &amp; Suggested Mahakashay Van Grove</h2>
+    <div class="dosha-banner">
+      <div class="dosha-top">
+        <div>
+          <div class="dosha-kicker">Dominant Dosha Tendency</div>
+          <div class="dosha-title">${escapeHtml(report.dominantTendency)}</div>
+        </div>
+        <div class="ama-pill">Coating (Ama): ${escapeHtml(report.amaLevel)}</div>
       </div>
-      <ul>${report.dailyPractices.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ul>
+
+      <div class="dosha-bars">
+        <div class="dosha-row">
+          <span>Vata</span>
+          <div class="bar-track"><div class="bar-fill bar-vata" style="width:${report.doshaScores.vata}%"></div></div>
+          <span class="dosha-pct">${report.doshaScores.vata}%</span>
+        </div>
+        <div class="dosha-row">
+          <span>Pitta</span>
+          <div class="bar-track"><div class="bar-fill bar-pitta" style="width:${report.doshaScores.pitta}%"></div></div>
+          <span class="dosha-pct">${report.doshaScores.pitta}%</span>
+        </div>
+        <div class="dosha-row">
+          <span>Kapha</span>
+          <div class="bar-track"><div class="bar-fill bar-kapha" style="width:${report.doshaScores.kapha}%"></div></div>
+          <span class="dosha-pct">${report.doshaScores.kapha}%</span>
+        </div>
+      </div>
+
+      <div class="flag-pills">${flagChips.join("")}</div>
+
+      <div class="grove">
+        <div class="grove-kicker">Suggested Mahakashay Van Grove</div>
+        <strong>${escapeHtml(report.recommendedGrove.sanskrit)} — ${escapeHtml(report.recommendedGrove.english)}</strong>
+        <div>${escapeHtml(report.recommendedGrove.rationale)}</div>
+        <ul>${report.dailyPractices.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ul>
+      </div>
     </div>
   </section>
 
