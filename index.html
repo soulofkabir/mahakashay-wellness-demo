@@ -328,8 +328,68 @@
               </label>
             </div>
 
-            <!-- Optional Pre-Capture Context & Safety Check (Collapsed by default for clean UI) -->
+            <!-- Optional 30-Second Wellbeing Check-In (RRH Self-Report) -->
             <details class="qr3-context-box" style="margin-top: 12px">
+              <summary>Optional 30-Second Wellbeing Check-In (RRH Self-Report)</summary>
+              <label class="ctx-flag-check" style="margin-top: 8px; margin-bottom: 8px">
+                <input type="checkbox" id="wb-include" />
+                <span><strong>Include my self-report</strong> in Emotional &amp; Autonomic Coherence scores</span>
+              </label>
+              <div class="wb-sliders">
+                <label class="wb-slider-row">
+                  <span>Calmness</span>
+                  <input type="range" id="wb-calmness" min="1" max="10" value="7" />
+                  <strong class="mono" id="wb-calmness-val">7/10</strong>
+                </label>
+                <label class="wb-slider-row">
+                  <span>Mental Clarity</span>
+                  <input type="range" id="wb-clarity" min="1" max="10" value="7" />
+                  <strong class="mono" id="wb-clarity-val">7/10</strong>
+                </label>
+                <label class="wb-slider-row">
+                  <span>Stress Handling</span>
+                  <input type="range" id="wb-stress" min="1" max="10" value="7" />
+                  <strong class="mono" id="wb-stress-val">7/10</strong>
+                </label>
+                <label class="wb-slider-row">
+                  <span>Connection / Compassion</span>
+                  <input type="range" id="wb-connection" min="1" max="10" value="7" />
+                  <strong class="mono" id="wb-connection-val">7/10</strong>
+                </label>
+              </div>
+              <div class="qr3-context-grid" style="margin-top: 8px">
+                <label class="ctx-field">
+                  <span>Energy</span>
+                  <select id="wb-energy">
+                    <option value="Not recorded">Not recorded</option>
+                    <option value="High">High</option>
+                    <option value="Moderate">Moderate</option>
+                    <option value="Low">Low</option>
+                  </select>
+                </label>
+                <label class="ctx-field">
+                  <span>Digestion</span>
+                  <select id="wb-digestion">
+                    <option value="Not recorded">Not recorded</option>
+                    <option value="Balanced">Balanced</option>
+                    <option value="Slow / Heavy">Slow / Heavy</option>
+                    <option value="Variable / Sensitive">Variable / Sensitive</option>
+                  </select>
+                </label>
+                <label class="ctx-field">
+                  <span>Sleep Quality</span>
+                  <select id="wb-sleep">
+                    <option value="Not recorded">Not recorded</option>
+                    <option value="Good">Good</option>
+                    <option value="Average">Average</option>
+                    <option value="Disturbed">Disturbed</option>
+                  </select>
+                </label>
+              </div>
+            </details>
+
+            <!-- Optional Pre-Capture Context & Safety Check (Collapsed by default for clean UI) -->
+            <details class="qr3-context-box" style="margin-top: 8px">
               <summary>Optional Pre-Capture Context &amp; Safety Check (QR³ Protocol)</summary>
               <div class="qr3-context-grid">
                 <label class="ctx-field">
@@ -430,9 +490,14 @@
           <section class="panel glass-card">
             <div class="panel-header">
               <h2>Ayurvedic Jihva Report</h2>
-              <button id="btn-tongue-export" class="btn btn-ghost btn-sm" disabled>
-                Download QR³ JSON
-              </button>
+              <div class="summary-actions">
+                <button id="btn-tongue-print" class="btn btn-lime btn-sm" disabled>
+                  Print / Save PDF
+                </button>
+                <button id="btn-tongue-export" class="btn btn-ghost btn-sm" disabled>
+                  Download JSON
+                </button>
+              </div>
             </div>
 
             <div id="tongue-empty-state" class="empty-state">
@@ -498,6 +563,56 @@
                   <p id="t-grove-rationale"></p>
                   <ul class="practices-list" id="t-practices"></ul>
                 </div>
+              </div>
+
+              <!-- RRH 7-Parameter Bio-Energetic Coherence Scorecard (/10) -->
+              <div class="bio-scores-card" id="t-bio-scores-card">
+                <div class="bio-scores-head">
+                  <div>
+                    <div class="metric-title">Bio-Energetic Coherence Scorecard (/10)</div>
+                    <small id="t-bio-basis">Observational wellness scale · Tongue visuals</small>
+                  </div>
+                  <div class="overall-score-pill">
+                    <span id="score-overall">—</span><small>/10</small>
+                  </div>
+                </div>
+                <div class="bio-score-grid" id="t-bio-score-grid"></div>
+                <p class="sticky-caution-note" id="t-sticky-caution" hidden></p>
+              </div>
+
+              <!-- Before (Baseline) vs After (Follow-up) Comparison Controls & Card -->
+              <div class="ba-bar">
+                <span class="ba-label">Before / After Tracking:</span>
+                <div class="ba-actions">
+                  <button id="btn-save-baseline" class="btn btn-secondary btn-sm">Save as Baseline (Before)</button>
+                  <button id="btn-save-followup" class="btn btn-secondary btn-sm">Save as Follow-up (After)</button>
+                  <button id="btn-clear-ba" class="btn btn-ghost btn-sm" hidden>Clear</button>
+                </div>
+                <div class="ba-status" id="ba-status-text">No saved baseline yet</div>
+              </div>
+
+              <div class="ba-compare-card" id="t-before-after-card" hidden>
+                <div class="ba-compare-head">
+                  <h3>Before &amp; After Bio-Energetic Movement</h3>
+                  <span class="archetype-pill" id="ba-archetype">—</span>
+                </div>
+                <div class="ba-thumbs">
+                  <div class="ba-thumb-box">
+                    <img id="ba-img-before" alt="Baseline tongue" />
+                    <span id="ba-date-before">Baseline</span>
+                  </div>
+                  <div class="ba-thumb-box">
+                    <img id="ba-img-after" alt="Follow-up tongue" />
+                    <span id="ba-date-after">Follow-up</span>
+                  </div>
+                </div>
+                <p class="ba-summary" id="ba-summary-text"></p>
+                <table class="ba-table">
+                  <thead>
+                    <tr><th>Parameter (/10)</th><th>Before</th><th>After</th><th>Δ</th></tr>
+                  </thead>
+                  <tbody id="ba-deltas-body"></tbody>
+                </table>
               </div>
 
               <!-- 4 Easy-to-Read Visual Feature Cards -->

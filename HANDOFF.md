@@ -178,3 +178,22 @@ Incorporated from `QR3_Camera_Tongue_Analysis_Guidelines.md` (QR³ *Bio-Energeti
 - **Gemini Vision Structured JSON Schema:** Enforce the exact QR³ 5-layer + 6-region + artifact schema in `/api/tongue-analyze` so lighting, texture, luster vs. glare, red dots, and discrete patches are assessed accurately.
 - **Baseline vs. Follow-Up Comparison (QR³ Section 4):** Store matched baseline and follow-up sessions in Supabase, display side-by-side full unedited photos, grade pair comparability **A** (comparable) / **B** (interpretable with reservations) / **C** (limited) / **D** (not interpretable), and record plain-language per-feature change (`less dense`, `more pronounced`, `unchanged`, `newly observed` only if visible at baseline, `not assessable`).
 - **Practitioner Review Workflow:** Allow Dr. Sangeeta / Anil to review candidate hypotheses and assign QR³'s 6 paired response categories (*clear positive*, *subtle vitality-level improvement*, *partial/mixed*, *stable unresolved*, *potential deterioration*, *indeterminate*) plus any calibrated practitioner-assigned scores.
+
+---
+
+## 9. RRH 35-Case Bio-Energetic Client Report Framework (Dr. Sangeeta Nehra & Dr. Anil Sinha)
+
+Extracted from the 35 matched Before–After client reports (`RRH-001`–`RRH-061`), 8-slide comparative presentation, and Practice-vs-Change analytical matrix:
+
+- **7 `/10` Observational Bio-Energetic Coherence Scores (`src/ayurvedaRubric.ts`):**
+  1. **Vital Energy / Prāṇa Śakti** (`/10`)
+  2. **Digestive Balance / Agni** (`/10`)
+  3. **Āma Reduction Indicator** (`/10`)
+  4. **Pitta Regulation Indicator** (`/10`)
+  5. **Emotional Coherence** (`/10` — triangulates live Contactless HRV + Tongue Tip + Wellbeing self-report)
+  6. **Autonomic Regulation** (`/10` — triangulates live Contactless HRV PNS/SNS/RMSSD + Tongue moisture/tone + Stress Handling)
+  7. **Overall Bio-Energetic Coherence** (`/10`)
+- **RRH-010 Clinical Nuance (`RRH010_STICKY_SHINE_CAUTION`):** Wet/sticky surface shine paired with lateral edge waviness or coating is flagged as possible fluid/metabolic stagnation rather than healthy Prāṇa luster, lowering Vital Energy & Āma scores.
+- **Optional 30-Second Wellbeing Check-In:** 4 `/10` sliders (*Calmness*, *Mental Clarity*, *Stress Handling*, *Connection / Compassion*) + *Energy*, *Digestion*, and *Sleep Quality* selectors feed directly into the scorecard and Before–After tracking.
+- **Built-In Before (Baseline) vs. After (Follow-up) Comparison:** Saves Baseline & Follow-up snapshots (thumbnail + 7 `/10` scores + HRV + self-report) in `localStorage` for the demo (Supabase in production) and automatically renders side-by-side tongue images, the 7-row `+Δ / -Δ` movement table, and an honest RRH Response Archetype (*Clear Positive Responder*, *Subtle Vital-Energy Shift*, *Gradual / Partial Responder*, *Stable Pattern*, or *Mixed / Caution Review*).
+- **One-Click Printable Client PDF Report (`src/reportPrint.ts`):** Generates a clean Sage-themed printable report modeled on the RRH client PDFs (Mahakashay Van Grove suggestion, side-by-side Before/After images, 7 `/10` scorecard, live HRV snapshot, 5-layer tongue exam, and Notes for Healer / Practitioner Review).

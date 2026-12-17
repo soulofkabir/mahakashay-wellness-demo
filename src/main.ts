@@ -19,7 +19,15 @@ import {
   type OverlayMode,
   type TongueAnalysisResult,
 } from "./tongueAnalyzer";
-import { evaluateAyurvedicRubric, type AyurvedicReport } from "./ayurvedaRubric";
+import {
+  compareBioenergeticSessions,
+  evaluateAyurvedicRubric,
+  type AyurvedicReport,
+  type HrvTriangulationInput,
+  type SavedSessionSnapshot,
+  type WellbeingCheckIn,
+} from "./ayurvedaRubric";
+import { openPrintableClientReport } from "./reportPrint";
 
 const SCAN_DURATION_SEC = 60;
 type ScannerMode = "hrv" | "tongue";
@@ -116,7 +124,41 @@ const btnTongueCam = document.getElementById("btn-tongue-cam") as HTMLButtonElem
 const btnTongueCapture = document.getElementById("btn-tongue-capture") as HTMLButtonElement;
 const btnTongueNow = document.getElementById("btn-tongue-now") as HTMLButtonElement;
 const tongueFileInput = document.getElementById("tongue-file-input") as HTMLInputElement;
+const btnTonguePrint = document.getElementById("btn-tongue-print") as HTMLButtonElement;
 const btnTongueExport = document.getElementById("btn-tongue-export") as HTMLButtonElement;
+
+// Wellbeing Check-In (RRH Self-Report)
+const wbInclude = document.getElementById("wb-include") as HTMLInputElement;
+const wbCalmness = document.getElementById("wb-calmness") as HTMLInputElement;
+const wbClarity = document.getElementById("wb-clarity") as HTMLInputElement;
+const wbStress = document.getElementById("wb-stress") as HTMLInputElement;
+const wbConnection = document.getElementById("wb-connection") as HTMLInputElement;
+const wbCalmnessVal = document.getElementById("wb-calmness-val") as HTMLElement;
+const wbClarityVal = document.getElementById("wb-clarity-val") as HTMLElement;
+const wbStressVal = document.getElementById("wb-stress-val") as HTMLElement;
+const wbConnectionVal = document.getElementById("wb-connection-val") as HTMLElement;
+const wbEnergy = document.getElementById("wb-energy") as HTMLSelectElement;
+const wbDigestion = document.getElementById("wb-digestion") as HTMLSelectElement;
+const wbSleep = document.getElementById("wb-sleep") as HTMLSelectElement;
+
+// RRH 7-Score & Before-After Elements
+const scoreOverall = document.getElementById("score-overall") as HTMLSpanElement;
+const tBioBasis = document.getElementById("t-bio-basis") as HTMLElement;
+const tBioScoreGrid = document.getElementById("t-bio-score-grid") as HTMLDivElement;
+const tStickyCaution = document.getElementById("t-sticky-caution") as HTMLParagraphElement;
+
+const btnSaveBaseline = document.getElementById("btn-save-baseline") as HTMLButtonElement;
+const btnSaveFollowup = document.getElementById("btn-save-followup") as HTMLButtonElement;
+const btnClearBa = document.getElementById("btn-clear-ba") as HTMLButtonElement;
+const baStatusText = document.getElementById("ba-status-text") as HTMLDivElement;
+const tBeforeAfterCard = document.getElementById("t-before-after-card") as HTMLDivElement;
+const baArchetype = document.getElementById("ba-archetype") as HTMLSpanElement;
+const baImgBefore = document.getElementById("ba-img-before") as HTMLImageElement;
+const baImgAfter = document.getElementById("ba-img-after") as HTMLImageElement;
+const baDateBefore = document.getElementById("ba-date-before") as HTMLSpanElement;
+const baDateAfter = document.getElementById("ba-date-after") as HTMLSpanElement;
+const baSummaryText = document.getElementById("ba-summary-text") as HTMLParagraphElement;
+const baDeltasBody = document.getElementById("ba-deltas-body") as HTMLTableSectionElement;
 
 const tongueEmptyState = document.getElementById("tongue-empty-state") as HTMLDivElement;
 const tongueReportContainer = document.getElementById("tongue-report-container") as HTMLDivElement;
@@ -736,7 +778,11 @@ function runQr3TonguePipeline(): void {
     ctx,
     angledCanvasStore
   );
-  const report = evaluateAyurvedicRubric(analysis.features);
+  const report = evaluateAyurvedicRubric(
+    analysis.features,
+    readWellbeingCheckIn(),
+    getHrvTriangulation()
+  );
 
   lastTongueAnalysis = analysis;
   lastTongueReport = report;
@@ -760,6 +806,7 @@ function runQr3TonguePipeline(): void {
   tongueEmptyState.hidden = true;
   tongueReportContainer.hidden = false;
   btnTongueExport.disabled = false;
+  btnTonguePrint.disabled = false;
 
   // Capture Quality Banner
   tQualityBanner.className = `qr3-quality-banner status-${f.captureStatus}`;
@@ -812,6 +859,43 @@ function runQr3TonguePipeline(): void {
   tGroveName.textContent = `${report.recommendedGrove.sanskrit} — ${report.recommendedGrove.english}`;
   tGroveRationale.textContent = report.recommendedGrove.rationale;
   tPractices.innerHTML = report.dailyPractices.map((p) => `<li>${p}</li>`).join("");
+
+  // RRH 7-Parameter Bio-Energetic Coherence Scorecard (/10)
+  const bs = report.bioenergeticScores;
+  scoreOverall.textContent = bs.overallCoherence.toFixed(1);
+  const basisParts = ["Tongue visuals"];
+  if (bs.hrvTriangulated) basisParts.unshift("Live HRV");
+  if (bs.selfReportIntegrated) basisParts.push("Self-report");
+  tBioBasis.textContent = `Observational wellness scale · ${basisParts.join(" + ")}`;
+
+  const bioItems: Array<{ label: string; val: number }> = [
+    { label: "Vital Energy / Prāṇa Śakti", val: bs.vitalEnergyPrana },
+    { label: "Digestive Balance / Agni", val: bs.digestiveBalanceAgni },
+    { label: "Āma Reduction Indicator", val: bs.amaReduction },
+    { label: "Pitta Regulation", val: bs.pittaRegulation },
+    { label: "Emotional Coherence", val: bs.emotionalCoherence },
+    { label: "Autonomic Regulation", val: bs.autonomicRegulation },
+  ];
+  tBioScoreGrid.innerHTML = bioItems
+    .map(
+      (it) => `
+      <div class="bio-score-item">
+        <div class="bio-score-top"><span>${it.label}</span><strong>${it.val.toFixed(1)}/10</strong></div>
+        <div class="bio-bar-track"><div class="bio-bar-fill" style="width:${Math.round(it.val * 10)}%"></div></div>
+      </div>
+    `
+    )
+    .join("");
+
+  if (bs.stickyShineCaution) {
+    tStickyCaution.textContent =
+      "Caution (RRH-010 nuance): Surface shine appears wet/sticky alongside margin waviness or coating — read as possible fluid/metabolic blockage rather than healthy Prāṇa luster.";
+    tStickyCaution.hidden = false;
+  } else {
+    tStickyCaution.hidden = true;
+  }
+
+  renderBeforeAfterPanel();
 
   // 4 Visual Feature Cards
   tColorSwatch.style.backgroundColor = f.bodyColor.hex;
@@ -1016,13 +1100,172 @@ for (const btn of overlayButtons) {
   });
 }
 
+const BA_KEY_BASELINE = "mv_rrh_baseline_v1";
+const BA_KEY_FOLLOWUP = "mv_rrh_followup_v1";
+
+function readWellbeingCheckIn(): WellbeingCheckIn {
+  return {
+    included: wbInclude.checked,
+    calmness: Number(wbCalmness.value),
+    mentalClarity: Number(wbClarity.value),
+    stressHandling: Number(wbStress.value),
+    connection: Number(wbConnection.value),
+    energy: wbEnergy.value as WellbeingCheckIn["energy"],
+    digestion: wbDigestion.value as WellbeingCheckIn["digestion"],
+    sleepQuality: wbSleep.value as WellbeingCheckIn["sleepQuality"],
+  };
+}
+
+function getHrvTriangulation(): HrvTriangulationInput | null {
+  const src = lastHrvSummary?.kubiosMetrics ?? lastKubios;
+  if (!src) return null;
+  return {
+    bpm: src.meanHrBpm,
+    rmssdMs: src.rmssdMs,
+    sdnnMs: src.sdnnMs,
+    pnsIndex: src.pnsIndex,
+    snsIndex: src.snsIndex,
+    respiratoryRateBrpm: src.respiratoryRateBrpm,
+  };
+}
+
+function makeThumbDataUrl(canvas: HTMLCanvasElement, maxW = 340): string {
+  const scale = Math.min(1, maxW / canvas.width);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(canvas.width * scale));
+  c.height = Math.max(1, Math.round(canvas.height * scale));
+  const ctx = c.getContext("2d");
+  if (!ctx) return "";
+  ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.78);
+}
+
+function loadSavedSnapshot(key: string): SavedSessionSnapshot | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as SavedSessionSnapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCurrentSnapshot(slot: "baseline" | "followup"): void {
+  if (!lastTongueAnalysis || !lastTongueReport || !frontalCanvasStore) return;
+  const hrv = getHrvTriangulation();
+  const snap: SavedSessionSnapshot = {
+    slot,
+    savedAt: new Date().toISOString(),
+    participantId: lastTongueAnalysis.features.context.participantId || "anonymous",
+    thumbnailDataUrl: makeThumbDataUrl(frontalCanvasStore),
+    bioenergeticScores: lastTongueReport.bioenergeticScores,
+    doshaScores: lastTongueReport.doshaScores,
+    dominantTendency: lastTongueReport.dominantTendency,
+    amaLevel: lastTongueReport.amaLevel,
+    groveName: `${lastTongueReport.recommendedGrove.sanskrit} — ${lastTongueReport.recommendedGrove.english}`,
+    wellbeing: readWellbeingCheckIn(),
+    hrvSummary: hrv
+      ? { bpm: hrv.bpm, rmssdMs: hrv.rmssdMs, pnsIndex: hrv.pnsIndex, snsIndex: hrv.snsIndex }
+      : null,
+    stickyShineCaution: lastTongueReport.bioenergeticScores.stickyShineCaution,
+  };
+  try {
+    localStorage.setItem(slot === "baseline" ? BA_KEY_BASELINE : BA_KEY_FOLLOWUP, JSON.stringify(snap));
+  } catch {
+    // storage full
+  }
+  renderBeforeAfterPanel();
+}
+
+function renderBeforeAfterPanel(): void {
+  const baseline = loadSavedSnapshot(BA_KEY_BASELINE);
+  const followup = loadSavedSnapshot(BA_KEY_FOLLOWUP);
+  btnClearBa.hidden = !(baseline || followup);
+
+  if (!baseline && !followup) {
+    baStatusText.textContent = "Save your first scan as Baseline (Before), then a later scan as Follow-up (After).";
+    tBeforeAfterCard.hidden = true;
+    return;
+  }
+  if (baseline && !followup) {
+    baStatusText.textContent = `Baseline saved (${new Date(baseline.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Overall ${baseline.bioenergeticScores.overallCoherence.toFixed(1)}/10). Capture or upload a Follow-up scan to compare.`;
+    tBeforeAfterCard.hidden = true;
+    return;
+  }
+  if (!baseline && followup) {
+    baStatusText.textContent = `Follow-up saved (${followup.bioenergeticScores.overallCoherence.toFixed(1)}/10). Save a Baseline scan to see Before vs After movement.`;
+    tBeforeAfterCard.hidden = true;
+    return;
+  }
+  if (!baseline || !followup) return;
+
+  baStatusText.textContent = "Baseline & Follow-up saved — Before/After movement calculated below.";
+  const cmp = compareBioenergeticSessions(baseline, followup);
+  baArchetype.textContent = cmp.archetype;
+  baImgBefore.src = baseline.thumbnailDataUrl;
+  baImgAfter.src = followup.thumbnailDataUrl;
+  baDateBefore.textContent = `Before · ${new Date(baseline.savedAt).toLocaleDateString()}`;
+  baDateAfter.textContent = `After · ${new Date(followup.savedAt).toLocaleDateString()}`;
+  baSummaryText.textContent = cmp.summary;
+
+  baDeltasBody.innerHTML = cmp.deltas
+    .map((d) => {
+      const cls = d.delta > 0 ? "delta-pos" : d.delta < 0 ? "delta-neg" : "delta-flat";
+      const sign = d.delta > 0 ? `+${d.delta.toFixed(1)}` : d.delta.toFixed(1);
+      const isTotal = d.label.startsWith("Overall");
+      return `<tr class="${isTotal ? "row-total" : ""}"><td>${d.label}</td><td>${d.baseline.toFixed(1)}</td><td>${d.followup.toFixed(1)}</td><td class="${cls}">${sign}</td></tr>`;
+    })
+    .join("");
+  tBeforeAfterCard.hidden = false;
+}
+
+// Sync wellbeing sliders & live re-score
+const syncWellbeingLabels = () => {
+  wbCalmnessVal.textContent = `${wbCalmness.value}/10`;
+  wbClarityVal.textContent = `${wbClarity.value}/10`;
+  wbStressVal.textContent = `${wbStress.value}/10`;
+  wbConnectionVal.textContent = `${wbConnection.value}/10`;
+  if (frontalCanvasStore && lastTongueAnalysis) runQr3TonguePipeline();
+};
+[wbInclude, wbCalmness, wbClarity, wbStress, wbConnection, wbEnergy, wbDigestion, wbSleep].forEach(
+  (el) => el.addEventListener("input", syncWellbeingLabels)
+);
+
+btnSaveBaseline.addEventListener("click", () => saveCurrentSnapshot("baseline"));
+btnSaveFollowup.addEventListener("click", () => saveCurrentSnapshot("followup"));
+btnClearBa.addEventListener("click", () => {
+  localStorage.removeItem(BA_KEY_BASELINE);
+  localStorage.removeItem(BA_KEY_FOLLOWUP);
+  renderBeforeAfterPanel();
+});
+
+btnTonguePrint.addEventListener("click", () => {
+  if (!lastTongueAnalysis || !lastTongueReport || !frontalCanvasStore) return;
+  const baseline = loadSavedSnapshot(BA_KEY_BASELINE);
+  const followup = loadSavedSnapshot(BA_KEY_FOLLOWUP);
+  const comparison = baseline && followup ? compareBioenergeticSessions(baseline, followup) : null;
+  openPrintableClientReport({
+    features: lastTongueAnalysis.features,
+    report: lastTongueReport,
+    currentImageDataUrl: makeThumbDataUrl(frontalCanvasStore, 480),
+    wellbeing: readWellbeingCheckIn(),
+    hrvSummary: getHrvTriangulation(),
+    baseline,
+    followup,
+    comparison,
+  });
+});
+
 btnTongueExport.addEventListener("click", () => {
   if (!lastTongueAnalysis || !lastTongueReport) return;
   downloadJson(`mahakashay-jihva-${Date.now()}.json`, {
     features: lastTongueAnalysis.features,
     ayurvedicReport: lastTongueReport,
+    wellbeingCheckIn: readWellbeingCheckIn(),
   });
 });
+
+// Restore any saved Before/After state on load
+renderBeforeAfterPanel();
 
 btnExportCombined.addEventListener("click", () => {
   if (!lastHrvSummary || !lastTongueAnalysis || !lastTongueReport) return;

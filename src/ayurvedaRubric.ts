@@ -1,5 +1,38 @@
 import type { TongueFeatures } from "./tongueAnalyzer";
 
+export interface WellbeingCheckIn {
+  included: boolean;
+  calmness: number; // 1..10
+  mentalClarity: number; // 1..10
+  stressHandling: number; // 1..10
+  connection: number; // 1..10
+  energy: "Not recorded" | "Low" | "Moderate" | "High";
+  digestion: "Not recorded" | "Balanced" | "Slow / Heavy" | "Variable / Sensitive";
+  sleepQuality: "Not recorded" | "Good" | "Average" | "Disturbed";
+}
+
+export interface HrvTriangulationInput {
+  bpm: number | null;
+  rmssdMs: number | null;
+  sdnnMs: number | null;
+  pnsIndex: number | null;
+  snsIndex: number | null;
+  respiratoryRateBrpm: number | null;
+}
+
+export interface BioenergeticScores {
+  vitalEnergyPrana: number; // /10
+  digestiveBalanceAgni: number; // /10
+  amaReduction: number; // /10
+  pittaRegulation: number; // /10
+  emotionalCoherence: number; // /10
+  autonomicRegulation: number; // /10
+  overallCoherence: number; // /10
+  hrvTriangulated: boolean;
+  selfReportIntegrated: boolean;
+  stickyShineCaution: boolean;
+}
+
 export interface Qr3PractitionerHypothesis {
   mappingVersion: "QR³ v1.0";
   ruleId: string;
@@ -10,7 +43,7 @@ export interface Qr3PractitionerHypothesis {
 }
 
 export interface AyurvedicReport {
-  mappingVersion: "QR³ v1.0";
+  mappingVersion: "QR³ v1.0 + RRH";
   appearanceSummaryBullets: string[];
   referenceAppearanceNote: string;
   professionalReviewFlag: {
@@ -18,6 +51,7 @@ export interface AyurvedicReport {
     reasons: string[];
     guidance: string;
   };
+  bioenergeticScores: BioenergeticScores;
   doshaScores: {
     vata: number;
     pitta: number;
@@ -32,17 +66,74 @@ export interface AyurvedicReport {
   };
   dailyPractices: string[];
   practitionerHypotheses: Qr3PractitionerHypothesis[];
+  healerReviewNotes: Array<{ focus: string; confirm: string }>;
   zoneHighlights: string[];
   disclaimer: string;
 }
 
+export interface SavedSessionSnapshot {
+  slot: "baseline" | "followup";
+  savedAt: string;
+  participantId: string;
+  thumbnailDataUrl: string;
+  bioenergeticScores: BioenergeticScores;
+  doshaScores: { vata: number; pitta: number; kapha: number };
+  dominantTendency: string;
+  amaLevel: string;
+  groveName: string;
+  wellbeing: WellbeingCheckIn;
+  hrvSummary?: {
+    bpm: number | null;
+    rmssdMs: number | null;
+    pnsIndex: number | null;
+    snsIndex: number | null;
+  } | null;
+  stickyShineCaution: boolean;
+}
+
+export interface BeforeAfterComparison {
+  archetype:
+    | "Clear Positive Responder"
+    | "Subtle Vital-Energy Shift"
+    | "Gradual / Partial Responder"
+    | "Stable Pattern"
+    | "Mixed / Caution Review";
+  summary: string;
+  deltas: Array<{
+    label: string;
+    baseline: number;
+    followup: number;
+    delta: number;
+  }>;
+  selfReportCompositeDelta: number | null;
+}
+
+function clampScore(v: number): number {
+  return Number(Math.max(2.5, Math.min(9.5, v)).toFixed(1));
+}
+
 /**
- * QR³ v1.0-aligned descriptive appearance + practitioner candidate mapping + Mahakashay Van Grove rubric.
- * All 12 traditional associations from QR³ Section 5 are mapped here and remain editable by Dr. Sangeeta / Anil.
+ * QR³ v1.0 + RRH 35-Case Study aligned rubric:
+ * - Produces 7 /10 Bio-Energetic Coherence Scores (matching Dr. Sangeeta & Dr. Anil's RRH client reports)
+ * - Triangulates live Contactless Facial HRV + Tongue Visuals + optional 30s Wellbeing Check-In
+ * - Enforces RRH-010 sticky/wet shine + scalloping caution
+ * - Maps all 12 QR³ Section 5 candidate associations + Mahakashay Van 5 Pilot Groves
  */
-export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
+export function evaluateAyurvedicRubric(
+  f: TongueFeatures,
+  wellbeing?: WellbeingCheckIn | null,
+  hrv?: HrvTriangulationInput | null
+): AyurvedicReport {
   const hypotheses: Qr3PractitionerHypothesis[] = [];
   const summaryBullets: string[] = [];
+
+  // RRH-010 clinical nuance: wet/sticky shine + edge waviness/greasy coating is NOT healthy Prana luster
+  const stickyShineCaution = Boolean(
+    (f.moisture.label === "Wet-looking" || f.sheen.label === "Mixed (Wet & Glossy)") &&
+      (f.edgeScalloping.label !== "Smooth" ||
+        f.coating.texture === "Greasy / Sticky-looking" ||
+        f.coating.coveragePct >= 28)
+  );
 
   // 1. Build 4-6 concise, evidence-traced descriptive observations (QR3 Section 3)
   summaryBullets.push(
@@ -61,9 +152,14 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     summaryBullets.push("Minimal or very thin light coating is visible across the assessable surface.");
   }
 
-  if (f.edgeScalloping.label !== "Smooth") {
+  if (stickyShineCaution) {
+    summaryBullets.push(
+      "Increased surface shine appears wet/sticky alongside margin waviness or coating — read cautiously as possible fluid/metabolic stagnation rather than healthy Prāṇa luster (RRH-010 nuance)."
+    );
+  } else if (f.edgeScalloping.label !== "Smooth") {
     summaryBullets.push(`${f.edgeScalloping.label} is visible along the lateral edges.`);
   }
+
   if (f.redTipFlag) {
     summaryBullets.push("The tip appears redder than the central body.");
   }
@@ -74,7 +170,7 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
         : `${f.cracks.severity} visible on the dorsal surface.`
     );
   }
-  if (f.moisture.glareAmbiguous) {
+  if (f.moisture.glareAmbiguous && !stickyShineCaution) {
     summaryBullets.push("Saliva reflection or glare limits assessment of surface sheen and wetness.");
   }
   const rootRegion = f.qr3Regions.find((r) => r.id === "posterior_root");
@@ -110,7 +206,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
   let pitta = 20;
   let kapha = 20;
 
-  // QR3 #1: Pale, thin appearance
   if (f.bodyColor.label === "Pale" || f.shape.label === "Narrow / Thin Appearance") {
     vata += 20;
     kapha += 8;
@@ -124,7 +219,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #2: Red tip or anterior dots
   if (f.redTipFlag) {
     pitta += 18;
     hypotheses.push({
@@ -137,7 +231,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #3: Red lateral margins
   if (f.redLateralMarginsFlag) {
     pitta += 16;
     hypotheses.push({
@@ -151,7 +244,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #4: Purple or dusky areas
   if (f.bodyColor.label === "Purplish / Dusky") {
     vata += 24;
     hypotheses.push({
@@ -165,7 +257,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #5: Bulging margins with wet or glossy surface
   if (
     f.shape.label === "Wide / Bulging Margins" &&
     (f.moisture.label === "Wet-looking" || f.sheen.label === "Mixed (Wet & Glossy)")
@@ -181,7 +272,19 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #6: Wavy or scalloped edges
+  if (stickyShineCaution) {
+    kapha += 12;
+    hypotheses.push({
+      mappingVersion: "QR³ v1.0",
+      ruleId: "RRH010_STICKY_SHINE_CAUTION",
+      observation: "Wet/sticky shine paired with margin waviness or coating",
+      candidateInterpretation:
+        "Cautionary pattern: surface shine may reflect unresolved fluid/metabolic blockage rather than healthy Prāṇa luster.",
+      uncertaintyNote: "Correlate with post-meal heaviness, hydration, and practitioner visual review.",
+      reviewStatus: "pending_practitioner_review",
+    });
+  }
+
   if (f.edgeScalloping.label !== "Smooth") {
     kapha += 14;
     vata += 8;
@@ -195,7 +298,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #7: Deep central ridge or fissures
   if (f.cracks.midlineSpineCrack || f.cracks.severity === "Pronounced Fissures") {
     vata += 22;
     hypotheses.push({
@@ -210,7 +312,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #8: Central or posterior white coating
   if (f.coating.coveragePct >= 18 && f.coating.tint === "White") {
     kapha += f.coating.coveragePct >= 42 ? 26 : 16;
     hypotheses.push({
@@ -225,7 +326,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #9: Thick, sticky-looking yellow coating
   if (f.coating.coveragePct >= 20 && f.coating.tint === "Yellowish") {
     pitta += 20;
     kapha += 14;
@@ -240,7 +340,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #10: Dry-looking, fissured surface
   if (f.moisture.label === "Dry-looking" && f.cracks.severity !== "None / Minimal") {
     vata += 22;
     pitta += 8;
@@ -254,7 +353,6 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #11: Red body with or without coating
   if (f.bodyColor.label === "Red" || f.bodyColor.label === "Deep Red") {
     pitta += f.bodyColor.label === "Deep Red" ? 30 : 22;
     const hasCoating = f.coating.coveragePct >= 20;
@@ -270,8 +368,7 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // QR3 #12: Clear luster without excess wetness
-  if (f.sheen.label === "Clear Luster" && f.moisture.label !== "Wet-looking") {
+  if (f.sheen.label === "Clear Luster" && f.moisture.label !== "Wet-looking" && !stickyShineCaution) {
     hypotheses.push({
       mappingVersion: "QR³ v1.0",
       ruleId: "QR3_CLEAR_LUSTER",
@@ -282,7 +379,109 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     });
   }
 
-  // Normalize exploratory Dosha balance for Mahakashay Van Grove routing
+  // 4. Compute the 7 RRH Bio-Energetic Coherence Scores (/10)
+  const hasHrv = Boolean(hrv && (hrv.pnsIndex != null || hrv.rmssdMs != null));
+  const hasWellbeing = Boolean(wellbeing && wellbeing.included);
+
+  // (a) Vital Energy / Prana Sakti (/10)
+  let vitalEnergy = 7.4;
+  if (f.sheen.label === "Clear Luster" && !stickyShineCaution) vitalEnergy += 0.8;
+  if (f.sheen.label === "Dull / Matte") vitalEnergy -= 1.0;
+  if (stickyShineCaution) vitalEnergy -= 1.5; // RRH-010 caution
+  if (f.bodyColor.label === "Pale" || f.bodyColor.label === "Purplish / Dusky") vitalEnergy -= 0.8;
+  if (f.edgeScalloping.label === "Marked Scalloping") vitalEnergy -= 0.9;
+  else if (f.edgeScalloping.label === "Mild Scalloping") vitalEnergy -= 0.4;
+  if (f.cracks.severity === "Pronounced Fissures") vitalEnergy -= 0.6;
+  if (hasWellbeing && wellbeing) {
+    if (wellbeing.energy === "High") vitalEnergy += 0.4;
+    else if (wellbeing.energy === "Low") vitalEnergy -= 0.6;
+  }
+
+  // (b) Digestive Balance / Agni (/10)
+  const stomachZone = f.zones.find((z) => z.id === "stomach");
+  const stomachCoat = stomachZone?.coatingPct ?? f.coating.coveragePct;
+  let digestiveAgni = 7.8 - stomachCoat * 0.045;
+  if (f.cracks.midlineSpineCrack) digestiveAgni -= 0.8;
+  if (f.edgeScalloping.label !== "Smooth") digestiveAgni -= 0.5;
+  if (hasWellbeing && wellbeing) {
+    if (wellbeing.digestion === "Balanced") digestiveAgni += 0.4;
+    else if (wellbeing.digestion === "Slow / Heavy" || wellbeing.digestion === "Variable / Sensitive") {
+      digestiveAgni -= 0.6;
+    }
+  }
+
+  // (c) Ama Reduction Indicator (/10 — higher = cleaner / less Ama)
+  let amaReduction = 8.4 - f.coating.coveragePct * 0.055;
+  if (f.coating.tint === "Yellowish" || f.coating.tint === "Grey-Brown") amaReduction -= 0.7;
+  if (f.coating.texture === "Greasy / Sticky-looking") amaReduction -= 0.9;
+  else if (f.coating.texture === "Compact") amaReduction -= 0.5;
+  if (stickyShineCaution) amaReduction -= 0.7;
+
+  // (d) Pitta Regulation Indicator (/10 — higher = calmer / better regulated heat)
+  let pittaReg = 8.0;
+  if (f.bodyColor.label === "Deep Red") pittaReg -= 1.8;
+  else if (f.bodyColor.label === "Red") pittaReg -= 1.1;
+  if (f.redTipFlag) pittaReg -= 0.8;
+  if (f.redLateralMarginsFlag) pittaReg -= 0.7;
+  if (f.coating.tint === "Yellowish") pittaReg -= 0.7;
+  if (f.moisture.label === "Dry-looking") pittaReg -= 0.4;
+
+  // (e) Emotional Coherence (/10 — tongue tip + self-report + HRV when available)
+  let emotionalCoh = 7.3;
+  if (f.redTipFlag) emotionalCoh -= 0.9;
+  if (f.cracks.severity === "Pronounced Fissures") emotionalCoh -= 0.4;
+  if (f.bodyColor.label === "Pale Red / Light Pink (Reference)") emotionalCoh += 0.4;
+  if (hasWellbeing && wellbeing) {
+    const srEmotion = (wellbeing.calmness + wellbeing.connection + wellbeing.mentalClarity) / 3;
+    emotionalCoh = emotionalCoh * 0.55 + srEmotion * 0.45;
+  }
+  if (hasHrv && hrv?.pnsIndex != null) {
+    const hrvEmotionScore = Math.max(3, Math.min(9.5, 6.8 + hrv.pnsIndex * 0.9));
+    emotionalCoh = emotionalCoh * 0.6 + hrvEmotionScore * 0.4;
+  }
+
+  // (f) Autonomic Regulation (/10 — moisture/tone/sheen + stress handling + HRV when available)
+  let autonomicReg = 7.2;
+  if (f.moisture.label === "Slightly Moist (Reference)") autonomicReg += 0.5;
+  else if (f.moisture.label === "Dry-looking") autonomicReg -= 0.6;
+  if (stickyShineCaution) autonomicReg -= 0.8;
+  if (f.edgeScalloping.label === "Marked Scalloping") autonomicReg -= 0.5;
+  if (hasWellbeing && wellbeing) {
+    autonomicReg = autonomicReg * 0.6 + wellbeing.stressHandling * 0.4;
+    if (wellbeing.sleepQuality === "Disturbed") autonomicReg -= 0.5;
+  }
+  if (hasHrv && hrv) {
+    let hrvAuto = 6.8;
+    if (hrv.pnsIndex != null && hrv.snsIndex != null) {
+      hrvAuto = 6.8 + (hrv.pnsIndex - hrv.snsIndex) * 0.65;
+    } else if (hrv.rmssdMs != null) {
+      hrvAuto = 5.0 + Math.min(4.2, hrv.rmssdMs / 18);
+    }
+    autonomicReg = autonomicReg * 0.5 + Math.max(3, Math.min(9.5, hrvAuto)) * 0.5;
+  }
+
+  const sVital = clampScore(vitalEnergy);
+  const sAgni = clampScore(digestiveAgni);
+  const sAma = clampScore(amaReduction);
+  const sPitta = clampScore(pittaReg);
+  const sEmotion = clampScore(emotionalCoh);
+  const sAuto = clampScore(autonomicReg);
+  const sOverall = clampScore((sVital + sAgni + sAma + sPitta + sEmotion + sAuto) / 6);
+
+  const bioenergeticScores: BioenergeticScores = {
+    vitalEnergyPrana: sVital,
+    digestiveBalanceAgni: sAgni,
+    amaReduction: sAma,
+    pittaRegulation: sPitta,
+    emotionalCoherence: sEmotion,
+    autonomicRegulation: sAuto,
+    overallCoherence: sOverall,
+    hrvTriangulated: hasHrv,
+    selfReportIntegrated: hasWellbeing,
+    stickyShineCaution,
+  };
+
+  // 5. Normalize exploratory Dosha balance for Mahakashay Van Grove routing
   const total = vata + pitta + kapha;
   const vPct = Math.round((vata / total) * 100);
   const pPct = Math.round((pitta / total) * 100);
@@ -300,7 +499,7 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
   const amaLevel: AyurvedicReport["amaLevel"] =
     f.coating.coveragePct >= 45 ? "Elevated" : f.coating.coveragePct >= 20 ? "Moderate" : "Minimal / Clear";
 
-  // Mahakashay Van 5 Pilot Groves suggestion (featured prominently per project goal)
+  // 6. Mahakashay Van 5 Pilot Groves suggestion
   let recommendedGrove = {
     sanskrit: "Jivaniya Mahakashaya",
     english: "Vitality & Longevity Grove",
@@ -309,11 +508,13 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
   };
   const dailyPractices: string[] = [];
 
-  if (amaLevel !== "Minimal / Clear") {
+  if (amaLevel !== "Minimal / Clear" || stickyShineCaution) {
     recommendedGrove = {
       sanskrit: "Dipaniya Mahakashaya",
       english: "Digestive Fire (Agni) Grove",
-      rationale: `Visible ${f.coating.tint.toLowerCase()} coating (${f.coating.giLocation}) aligns with gentle Agni-kindling Dipaniya reflections and warm digestive habits.`,
+      rationale: stickyShineCaution
+        ? "Wet/sticky sheen alongside coating or scalloped edges points toward gentle Agni-kindling Dipaniya support to clear metabolic stagnation."
+        : `Visible ${f.coating.tint.toLowerCase()} coating (${f.coating.giLocation}) aligns with gentle Agni-kindling Dipaniya reflections and warm digestive habits.`,
     };
     dailyPractices.push("Morning gentle tongue cleaning (Jihva Prakshalana) before breakfast.");
     dailyPractices.push("Warm cumin–coriander–ginger infusion and unhurried, warm meals.");
@@ -348,31 +549,116 @@ export function evaluateAyurvedicRubric(f: TongueFeatures): AyurvedicReport {
     dailyPractices.push("Maintain your balanced routine with seasonal foods and daily Prana breathing.");
   }
 
+  // 7. RRH Section 9: Notes for Healer / Doctor Review
+  const healerReviewNotes: Array<{ focus: string; confirm: string }> = [
+    {
+      focus: "Image protocol",
+      confirm:
+        "Confirm neutral indirect daylight, timing, recent food/tea/coffee intake, tongue cleaning, and hydration before comparing across sessions.",
+    },
+    {
+      focus: "Vital energy / Prāṇa Śakti",
+      confirm: stickyShineCaution
+        ? "Verify whether surface shine reflects sticky fluid/metabolic blockage rather than healthy vitality; correlate with energy and post-meal heaviness."
+        : "Review whether the participant feels steadier vitality, easier breath, and stronger recovery after stress.",
+    },
+    {
+      focus: "Digestive coherence / Agni–Āma",
+      confirm:
+        "Review appetite, heaviness after meals, bloating, acidity, and stool quality — digestive markers often shift more slowly than emotional coherence.",
+    },
+    {
+      focus: "Pitta / heat watch",
+      confirm:
+        "Where tip or margin redness is present, confirm against thirst, acidity, irritability, or disturbed sleep.",
+    },
+  ];
+
   const zoneHighlights = f.zones
     .filter((z) => z.status !== "balanced")
     .map((z) =>
       z.status === "coated"
-        ? `${z.label} (${z.sanskrit}): visible coating`
-        : `${z.label} (${z.sanskrit}): elevated redness`
+        ? `${z.label} (${z.sanskrit}): visible coating (${z.coatingPct}%)`
+        : `${z.label} (${z.sanskrit}): elevated redness (${z.rednessScore})`
     );
   if (!zoneHighlights.length) {
     zoneHighlights.push("No marked localized coating or redness highlights across visible zones.");
   }
 
   return {
-    mappingVersion: "QR³ v1.0",
+    mappingVersion: "QR³ v1.0 + RRH",
     appearanceSummaryBullets: summaryBullets.slice(0, 6),
     referenceAppearanceNote:
       "QR³ descriptive reference: pale red or light pink tone, no marked thinning/swelling, thin even light coating, slight moisture, and clear luster (descriptive reference only — not a healthy/unhealthy label).",
     professionalReviewFlag,
+    bioenergeticScores,
     doshaScores,
     dominantTendency,
     amaLevel,
     recommendedGrove,
     dailyPractices,
     practitionerHypotheses: hypotheses,
+    healerReviewNotes,
     zoneHighlights,
     disclaimer:
-      "Aligned with QR³ Camera-Based Tongue Analysis Guidelines (v1.0). Automatic output describes visible appearance only; traditional associations are candidate patterns pending practitioner review. Not a medical diagnosis.",
+      "Aligned with QR³ Camera-Based Tongue Analysis Guidelines (v1.0) & RRH Bio-Energetic Evaluation framework. Observational wellness & educational assessment only; not a medical diagnostic device.",
   };
+}
+
+/**
+ * Compares saved Baseline (Before) vs Follow-up (After) snapshots using the RRH 35-case framework.
+ */
+export function compareBioenergeticSessions(
+  baseline: SavedSessionSnapshot,
+  followup: SavedSessionSnapshot
+): BeforeAfterComparison {
+  const b = baseline.bioenergeticScores;
+  const a = followup.bioenergeticScores;
+  const diff = (x: number, y: number) => Number((y - x).toFixed(1));
+
+  const deltas = [
+    { label: "Vital Energy / Prāṇa Śakti", baseline: b.vitalEnergyPrana, followup: a.vitalEnergyPrana, delta: diff(b.vitalEnergyPrana, a.vitalEnergyPrana) },
+    { label: "Digestive Balance / Agni", baseline: b.digestiveBalanceAgni, followup: a.digestiveBalanceAgni, delta: diff(b.digestiveBalanceAgni, a.digestiveBalanceAgni) },
+    { label: "Āma Reduction Indicator", baseline: b.amaReduction, followup: a.amaReduction, delta: diff(b.amaReduction, a.amaReduction) },
+    { label: "Pitta Regulation Indicator", baseline: b.pittaRegulation, followup: a.pittaRegulation, delta: diff(b.pittaRegulation, a.pittaRegulation) },
+    { label: "Emotional Coherence", baseline: b.emotionalCoherence, followup: a.emotionalCoherence, delta: diff(b.emotionalCoherence, a.emotionalCoherence) },
+    { label: "Autonomic Regulation", baseline: b.autonomicRegulation, followup: a.autonomicRegulation, delta: diff(b.autonomicRegulation, a.autonomicRegulation) },
+    { label: "Overall Bio-Energetic Coherence", baseline: b.overallCoherence, followup: a.overallCoherence, delta: diff(b.overallCoherence, a.overallCoherence) },
+  ];
+
+  const overallDelta = diff(b.overallCoherence, a.overallCoherence);
+  const vitalDelta = diff(b.vitalEnergyPrana, a.vitalEnergyPrana);
+  const agniAmaAvg = (diff(b.digestiveBalanceAgni, a.digestiveBalanceAgni) + diff(b.amaReduction, a.amaReduction)) / 2;
+
+  let selfReportCompositeDelta: number | null = null;
+  if (baseline.wellbeing.included && followup.wellbeing.included) {
+    const bSr = (baseline.wellbeing.calmness + baseline.wellbeing.mentalClarity + baseline.wellbeing.stressHandling + baseline.wellbeing.connection) / 4;
+    const aSr = (followup.wellbeing.calmness + followup.wellbeing.mentalClarity + followup.wellbeing.stressHandling + followup.wellbeing.connection) / 4;
+    selfReportCompositeDelta = Number((aSr - bSr).toFixed(2));
+  }
+
+  let archetype: BeforeAfterComparison["archetype"] = "Stable Pattern";
+  let summary =
+    "Overall markers remain steady between Baseline and Follow-up. Deeper digestive and structural shifts often evolve gradually across repeated sessions.";
+
+  if (followup.stickyShineCaution || overallDelta <= -0.3) {
+    archetype = "Mixed / Caution Review";
+    summary = followup.stickyShineCaution
+      ? "Follow-up shows sticky/wet surface shine alongside margin waviness or coating — review for unresolved fluid/metabolic blockage rather than reading shine as vitality."
+      : "Follow-up scores show a mixed or downward shift. Review lighting consistency, recent food/sleep, stress load, and practice alignment.";
+  } else if (overallDelta >= 0.6) {
+    archetype = "Clear Positive Responder";
+    summary =
+      "Favorable movement across bio-energetic coherence, surface clarity, and regulation markers between Baseline and Follow-up.";
+  } else if (vitalDelta >= 0.4 && agniAmaAvg < 0.3) {
+    archetype = "Subtle Vital-Energy Shift";
+    summary =
+      "Early positive movement at the vital-energy / Prāṇa level while deeper digestive (Agni–Āma) patterns remain steady and may need continued practice.";
+  } else if (overallDelta >= 0.2) {
+    archetype = "Gradual / Partial Responder";
+    summary =
+      "Mild positive movement in coherence and clarity; continuing steady Prana breathwork and Dipaniya digestive habits supports deeper balance.";
+  }
+
+  return { archetype, summary, deltas, selfReportCompositeDelta };
 }
